@@ -11,11 +11,15 @@ import hashlib
 import html
 from collections import OrderedDict
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from . import __version__
 from .engine import Result
 from .oracle import CANDIDATES, REVIEW, Verdict
 from .requests_file import FAMILIES
+
+if TYPE_CHECKING:
+    from .accessmap import Change, Violation
 
 # verdict -> (short label, css class)
 CELL = {
@@ -82,7 +86,36 @@ def e(value: object) -> str:
     return html.escape("" if value is None else str(value), quote=True)
 
 
-def to_html(results: list[Result], target: str, generated: datetime | None = None) -> str:
+def _drift_html(changes: list[Change]) -> list[str]:
+    sev_css = {"high": "bad", "medium": "bad", "review": "look", "info": "ok"}
+    out = ["<h2>Changes since the baseline map</h2>"]
+    if not changes:
+        return [*out, "<p>No change in who can do what.</p>"]
+    out.append("<div class=wrap><table><thead><tr><th>Request</th><th>Identity</th><th>Before</th><th>After</th>"
+               "<th>Change</th></tr></thead><tbody>")
+    for c in changes:
+        out.append(f"<tr><td><code>{e(c.request)}</code><div class=muted>{e(c.request_id)}</div></td>"
+                   f"<td>{e(c.identity)}</td><td>{e(c.before or '-')}</td><td>{e(c.after or '-')}</td>"
+                   f"<td class='c {sev_css[c.severity]}'>{e(c.kind)} ({e(c.severity)})</td></tr>")
+    return [*out, "</tbody></table></div>"]
+
+
+def _policy_html(violations: list[Violation]) -> list[str]:
+    sev_css = {"high": "bad", "medium": "bad", "review": "look", "info": "ok"}
+    out = ["<h2>Policy check</h2>"]
+    if not violations:
+        return [*out, "<p>The app did exactly what the policy says.</p>"]
+    out.append("<div class=wrap><table><thead><tr><th>Request</th><th>Identity</th><th>Policy</th><th>App did</th>"
+               "<th>Result</th><th>Decided by</th></tr></thead><tbody>")
+    for v in violations:
+        out.append(f"<tr><td><code>{e(v.request)}</code><div class=muted>{e(v.request_id)}</div></td>"
+                   f"<td>{e(v.identity)}</td><td>{e(v.expected)}</td><td>{e(v.actual)}</td>"
+                   f"<td class='c {sev_css[v.severity]}'>{e(v.kind)} ({e(v.severity)})</td><td>{e(v.rule)}</td></tr>")
+    return [*out, "</tbody></table></div>"]
+
+
+def to_html(results: list[Result], target: str, generated: datetime | None = None,
+            changes: list[Change] | None = None, violations: list[Violation] | None = None) -> str:
     generated = generated or datetime.now(timezone.utc)
     identities = list(OrderedDict.fromkeys(r.identity for r in results))
     by_req: OrderedDict[str, dict[str, Result]] = OrderedDict()
@@ -109,6 +142,12 @@ def to_html(results: list[Result], target: str, generated: datetime | None = Non
         "</div>",
         "<p class=note>Candidates are leads, not findings. Reproduce each one by hand (for example in Burp "
         "Repeater) before you call it a bug.</p>",
+    ]
+    if changes is not None:
+        out += _drift_html(changes)
+    if violations is not None:
+        out += _policy_html(violations)
+    out += [
         "<h2>Matrix</h2>",
         "<div class=filters><button class=on data-f=all>All requests</button>"
         "<button data-f=bad>With candidates</button><button data-f=look>Needs a look</button></div>",

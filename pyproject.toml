@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "authzhunt"
 dynamic = ["version"]
-description = "Find broken object- and function-level authorization (OWASP API1/API3/API5) by replaying requests as other users against apps you run locally"
+description = "Authorization regression testing for web APIs: find BOLA/BFLA with proof, record who can do what, and fail the pull request that widens access"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Mohamed Affan" }]
 requires-python = ">=3.10"
 dependencies = ["httpx>=0.27", "pyyaml>=6"]
-keywords = ["security", "appsec", "authorization", "idor", "bola", "bfla", "api-security", "owasp", "pentest"]
+keywords = ["security", "appsec", "authorization", "idor", "bola", "bfla", "api-security", "owasp", "pentest", "regression-testing", "ci"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",

@@ -1,0 +1,94 @@
+# authzhunt access map: what the app allowed, per request and identity.
+# Commit it next to your tests. In CI, `authzhunt run --baseline authz-map.yaml` fails
+# when a change gives an identity access it didn't have here.
+# owner = the identity whose object it is; leak/write = proven access to someone else's data;
+# read/write? = accepted, not proven; deny/noop = refused; error/untested = couldn't tell.
+authzhunt_map: 1
+target: notes-api demo
+identities:
+- alice
+- anonymous
+- bob
+- dave
+- carol
+requests:
+  active-project:
+    request: GET /api/projects/1
+    family: workflow
+    owner: alice
+    access:
+      alice: owner
+      anonymous: deny
+      bob: deny
+      dave: deny
+      carol: deny
+  admin-user-list:
+    request: GET /api/admin/users
+    family: bfla
+    owner: dave
+    access:
+      alice: deny
+      anonymous: deny
+      bob: deny
+      dave: owner
+      carol: deny
+  archived-project:
+    request: GET /api/projects/2
+    family: workflow
+    owner: alice
+    access:
+      alice: owner
+      anonymous: deny
+      bob: deny
+      dave: deny
+      carol: deny
+  delete-note:
+    request: DELETE /api/notes/{alice_note}
+    family: action
+    owner: alice
+    access:
+      alice: owner
+      anonymous: deny
+      bob: deny
+      dave: allowed
+      carol: deny
+  edit-note:
+    request: PATCH /api/notes/{alice_note}
+    family: action
+    owner: alice
+    access:
+      alice: owner
+      anonymous: deny
+      bob: deny
+      dave: allowed
+      carol: deny
+  list-my-notes:
+    request: GET /api/notes
+    family: unlabelled
+    owner: alice
+    access:
+      alice: owner
+      anonymous: deny
+      bob: read
+      dave: read
+      carol: read
+  org-members:
+    request: GET /api/orgs/org1/members
+    family: tenant
+    owner: alice
+    access:
+      alice: owner
+      anonymous: deny
+      bob: allowed
+      dave: allowed
+      carol: deny
+  read-note:
+    request: GET /api/notes/{alice_note}
+    family: direct
+    owner: alice
+    access:
+      alice: owner
+      anonymous: deny
+      bob: deny
+      dave: allowed
+      carol: deny

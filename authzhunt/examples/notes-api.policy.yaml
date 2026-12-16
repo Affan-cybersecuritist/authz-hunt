@@ -1,0 +1,30 @@
+# Who may do what in the notes-api demo, written the way a team would agree it.
+# `authzhunt run --policy` (or `authzhunt check`) compares what the app really did with this.
+#
+# allow: owner | anyone | same-tenant | a role | role@same-tenant | an identity.
+# First matching rule wins. `match` is a glob over "METHOD /path" or "METHOD /path (GraphQLOperation)".
+authzhunt_policy: 1
+
+roles:
+  admin: [dave]
+  signed-in: [alice, bob, dave, carol]
+
+tenants:
+  org1: [alice, bob, dave]
+  org2: [carol]
+
+default: [owner]
+
+rules:
+  - match: "GET /api/admin/*"
+    allow: [admin]
+  - match: "GET /api/orgs/*/members"
+    allow: [same-tenant]                 # anyone in the same organisation sees the roster
+  - match: "GET /api/notes"
+    allow: [signed-in]                   # everyone lists their own notes
+  - match: "* /api/notes/*"
+    allow: [owner, admin@same-tenant]    # a note: its owner, or an admin of the same organisation
+  - match: "POST /graphql (MyNotes)"
+    allow: [signed-in]
+  - match: "POST /graphql (*)"
+    allow: [owner, admin@same-tenant]

@@ -1,0 +1,60 @@
+name: authz-hunt
+description: Fail a pull request that gives an identity access it didn't have before (BOLA/BFLA regression gate).
+author: Mohamed Affan
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  config:
+    description: Target config (base_url, identities, canaries). The app must already be running on a local host.
+    required: true
+  requests:
+    description: Requests file, or several separated by newlines.
+    required: true
+  baseline:
+    description: Committed authz-map.yaml to compare with. Widened access fails the step.
+    required: false
+    default: ""
+  policy:
+    description: policy.yaml saying who may do what. Access it denies fails the step.
+    required: false
+    default: ""
+  fail-on:
+    description: candidates, review, drift or never (see `authzhunt run --help`).
+    required: false
+    default: candidates
+  out:
+    description: Folder for report.html, results.sarif, authz-map.yaml and drift/policy reports.
+    required: false
+    default: authzhunt-out
+
+outputs:
+  out:
+    description: The output folder.
+    value: ${{ inputs.out }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install authzhunt
+      shell: bash
+      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+    - name: Replay requests as every identity
+      shell: bash
+      # Inputs go through the environment, never pasted into the script.
+      env:
+        AH_CONFIG: ${{ inputs.config }}
+        AH_REQUESTS: ${{ inputs.requests }}
+        AH_BASELINE: ${{ inputs.baseline }}
+        AH_POLICY: ${{ inputs.policy }}
+        AH_FAIL_ON: ${{ inputs.fail-on }}
+        AH_OUT: ${{ inputs.out }}
+      run: |
+        args=(run --config "$AH_CONFIG" --out "$AH_OUT" --fail-on "$AH_FAIL_ON")
+        while IFS= read -r f; do
+          [ -n "$f" ] && args+=(--requests "$f")
+        done <<< "$AH_REQUESTS"
+        [ -n "$AH_BASELINE" ] && args+=(--baseline "$AH_BASELINE")
+        [ -n "$AH_POLICY" ] && args+=(--policy "$AH_POLICY")
+        authzhunt "${args[@]}"

@@ -51,3 +51,13 @@ Diffing a response against the owner's is the usual approach (Autorize compares 
 ## Testing approach
 
 `authzhunt/testbed.py` is a FastAPI app with 11 known bugs across all families, and a hardened mode where each is fixed. The end-to-end tests assert that vulnerable mode produces exactly the expected verdict for every (request, identity) pair, and hardened mode produces none. That pair is the ground truth for every change to the oracle.
+
+## Access maps, drift and policy
+
+`accessmap.py` turns a run's results into `authz-map.yaml` and works only on recorded results, so comparing never sends a request.
+
+- `build_map` turns each verdict into an access word (`owner`, `leak`, `write`, `write?`, `read`, `allowed`, `noop`, `deny`, `error`, `untested`) and each word into a category: grant, deny or unknown.
+- `diff_maps` compares two maps per request and identity. Deny to grant is *widened* (high when the new access is proven by a canary or verify check). Grant to deny is *narrowed*. Anything involving unknown is a review note, never a pass.
+- `check_policy` resolves the first matching rule for each request and expands `owner`, roles, tenants and `role@same-tenant` against the map's owner, then reports *over-exposed*, *over-blocked* and *unchecked* results.
+
+The map is keyed by request id and stores path templates (`/api/notes/{alice_note}`), not concrete IDs, so it stays stable between runs as long as the test data is deterministic.

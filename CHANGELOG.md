@@ -2,6 +2,18 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-16
+
+### Added
+- Access maps: every run writes `authz-map.yaml`, a reviewable record of which identity could do what on every request.
+- Drift gate: `run --baseline authz-map.yaml` and `authzhunt diff` report access that widened, narrowed or appeared since a committed map, and fail the build on widened access.
+- Policy checks: `run --policy policy.yaml` and `authzhunt check` compare what the app did with who should have access, using roles, tenants (`same-tenant`, `admin@same-tenant`), identities and path globs.
+- `authzhunt map --suggest-policy` drafts a policy from today's behaviour.
+- `demo --drift`: the fixed demo API as the baseline and the vulnerable one as a new release.
+- GitHub Action (`action.yml`), with a CI job proving it passes the fixed API and fails the vulnerable one.
+- Drift and policy results in the HTML report, SARIF (`authz/drift-widened`, `authz/policy-over-exposed`) and the GitHub Actions summary page.
+- `--write-map` and `--fail-on drift`.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

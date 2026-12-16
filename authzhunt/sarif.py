@@ -10,11 +10,15 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from . import __version__
 from .engine import Result
 from .oracle import CANDIDATES, REVIEW
 from .requests_file import FAMILIES
+
+if TYPE_CHECKING:
+    from .accessmap import Change, Violation
 
 INFO_URI = "https://owasp.org/API-Security/editions/2023/en/0x11-t10/"
 
@@ -46,8 +50,33 @@ def _line_of(requests_text: str, request_id: str) -> int:
     return 1
 
 
+DRIFT_RULE: dict[str, Any] = {
+    "id": "authz/drift-widened",
+    "name": "access-widened",
+    "shortDescription": {"text": "Access widened since the baseline access map"},
+    "fullDescription": {"text": "An identity can now do something it was refused in the committed baseline "
+                                "map. Either a check was removed, or the map needs updating on purpose."},
+    "helpUri": INFO_URI,
+    "properties": {"tags": ["security", "API1:2023", "CWE-285", "regression"], "security-severity": "8.1"},
+}
+POLICY_RULE: dict[str, Any] = {
+    "id": "authz/policy-over-exposed",
+    "name": "policy-over-exposed",
+    "shortDescription": {"text": "Allowed where the access policy says no"},
+    "fullDescription": {"text": "The app allowed an identity to do something the team's policy file denies."},
+    "helpUri": INFO_URI,
+    "properties": {"tags": ["security", "API1:2023", "CWE-285"], "security-severity": "8.1"},
+}
+
+
+def _loc(uri: str, text: str, request_id: str) -> list[dict]:
+    return [{"physicalLocation": {"artifactLocation": {"uri": uri},
+                                  "region": {"startLine": _line_of(text, request_id)}}}]
+
+
 def to_sarif(results: list[Result], requests_path: str | Path | None = None,
-             include_review: bool = False) -> str:
+             include_review: bool = False, changes: list[Change] | None = None,
+             violations: list[Violation] | None = None) -> str:
     text = ""
     uri = "requests.yaml"
     if requests_path:
@@ -73,7 +102,7 @@ def to_sarif(results: list[Result], requests_path: str | Path | None = None,
             "properties": {"tags": ["security", owasp, cwe], "security-severity": "8.1"},
         })
 
-    sarif_results = []
+    sarif_results: list[dict[str, Any]] = []
     for r in picked:
         confirmed = r.verdict in CANDIDATES
         msg = (f"{r.method} {r.path} replayed as '{r.identity}' gave {r.verdict.value}"
@@ -84,13 +113,36 @@ def to_sarif(results: list[Result], requests_path: str | Path | None = None,
             "ruleId": _rule_id(r.family),
             "level": "error" if confirmed else "note",
             "message": {"text": msg},
-            "locations": [{"physicalLocation": {
-                "artifactLocation": {"uri": uri},
-                "region": {"startLine": _line_of(text, r.request_id)},
-            }}],
+            "locations": _loc(uri, text, r.request_id),
             "partialFingerprints": {"authzhunt/v1": f"{r.request_id}|{r.identity}|{r.verdict.value}"},
             "properties": {"request_id": r.request_id, "identity": r.identity, "verdict": r.verdict.value,
                            "status": r.status, "reproduce": r.curl},
+        })
+
+    wide = [c for c in changes or [] if c.severity in ("high", "medium")]
+    if wide:
+        rules.append(DRIFT_RULE)
+    for c in wide:
+        sarif_results.append({
+            "ruleId": DRIFT_RULE["id"], "level": "error" if c.severity == "high" else "warning",
+            "message": {"text": f"{c.request} as '{c.identity}': {c.before or 'absent'} in the baseline, "
+                                f"{c.after} now."},
+            "locations": _loc(uri, text, c.request_id),
+            "partialFingerprints": {"authzhunt/v1": f"drift|{c.request_id}|{c.identity}|{c.after}"},
+            "properties": {"request_id": c.request_id, "identity": c.identity, "before": c.before,
+                           "after": c.after},
+        })
+    over = [v for v in violations or [] if v.kind == "over-exposed"]
+    if over:
+        rules.append(POLICY_RULE)
+    for v in over:
+        sarif_results.append({
+            "ruleId": POLICY_RULE["id"], "level": "error" if v.severity == "high" else "warning",
+            "message": {"text": f"{v.request} as '{v.identity}': the app gave '{v.actual}', the policy "
+                                f"({v.rule}) says deny."},
+            "locations": _loc(uri, text, v.request_id),
+            "partialFingerprints": {"authzhunt/v1": f"policy|{v.request_id}|{v.identity}|{v.actual}"},
+            "properties": {"request_id": v.request_id, "identity": v.identity, "actual": v.actual},
         })
 
     doc = {

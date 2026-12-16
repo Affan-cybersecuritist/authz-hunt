@@ -48,9 +48,57 @@ jobs:
       - run: pip install ".[demo]"
       - run: authzhunt demo --out out/vulnerable
       - run: authzhunt demo --hardened --out out/hardened
+      - run: authzhunt demo --drift --out out/drift
       - uses: actions/upload-artifact@v7
         with:
           name: demo-reports
+          path: out/
+
+  action:
+    # Use this repo as a GitHub Action against the demo API: the fixed version must
+    # pass the baseline and policy gate, and the vulnerable one must fail it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install ".[demo]"
+      - name: Start the fixed demo API
+        run: HARDENED=1 nohup uvicorn --factory authzhunt.testbed:create_app --port 8765 > api.log 2>&1 &
+      - run: sleep 3
+      - name: Gate passes on the fixed API
+        uses: ./
+        with:
+          config: authzhunt/examples/notes-api.config.yaml
+          requests: authzhunt/examples/notes-api.requests.yaml
+          baseline: authzhunt/examples/notes-api.authz-map.yaml
+          policy: authzhunt/examples/notes-api.policy.yaml
+          fail-on: drift
+          out: out/fixed
+      - name: Swap in the vulnerable API (a release that lost its checks)
+        run: |
+          pkill -f "uvicorn --factory authzhunt.testbed" || true
+          sleep 1
+          nohup uvicorn --factory authzhunt.testbed:create_app --port 8765 > api.log 2>&1 &
+          sleep 3
+      - name: Gate fails on the vulnerable API
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          config: authzhunt/examples/notes-api.config.yaml
+          requests: authzhunt/examples/notes-api.requests.yaml
+          baseline: authzhunt/examples/notes-api.authz-map.yaml
+          policy: authzhunt/examples/notes-api.policy.yaml
+          fail-on: drift
+          out: out/regressed
+      - name: Expect the gate to have failed
+        run: test "${{ steps.gate.outcome }}" = "failure"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: action-reports
           path: out/
 
   build:
