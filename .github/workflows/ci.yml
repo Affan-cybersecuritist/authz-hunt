@@ -48,7 +48,7 @@ jobs:
       - run: pip install ".[demo]"
       - run: authzhunt demo --out out/vulnerable
       - run: authzhunt demo --hardened --out out/hardened
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: demo-reports
           path: out/
@@ -63,7 +63,7 @@ jobs:
       - run: pip install build twine
       - run: python -m build
       - run: twine check dist/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
