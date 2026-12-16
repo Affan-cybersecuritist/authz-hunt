@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Seeding test data through the app's API, then hunting with it."""
 from pathlib import Path
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """A single-file HTML report: open it in any browser, attach it to a ticket.
 
 Everything in it comes from the target app (paths, status lines, details), so
@@ -13,7 +15,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
-from . import __version__
+from . import __author__, __url__, __version__
 from .engine import Result
 from .oracle import CANDIDATES, REVIEW, Verdict
 from .requests_file import FAMILIES
@@ -211,6 +213,7 @@ def to_html(results: list[Result], target: str, generated: datetime | None = Non
         out.append("</ul>")
 
     out.append("<footer class=muted>Identity tokens are never written to this report; reproduce commands use "
-               "placeholders.</footer>")
+               f"placeholders.<br>authzhunt {e(__version__)} by {e(__author__)} · "
+               f"<a href=\"{e(__url__)}\">{e(__url__)}</a></footer>")
     out.append(f"</main><script>{JS}</script></body></html>")
     return "\n".join(out) + "\n"

@@ -122,3 +122,36 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker build -t authzhunt:ci .
       - run: docker run --rm authzhunt:ci demo --out /tmp/demo
+
+  benchmark:
+    # Score authzhunt on VAmPI, an API someone else wrote to measure API security tools,
+    # in its vulnerable and fixed modes. Fails on any missed bug or false alarm.
+    runs-on: ubuntu-latest
+    services:
+      vampi-vulnerable:
+        image: erev0s/vampi@sha256:d3d562f8fc1660767228018cc9f48a26782321a3f142f319b13592061284bd71
+        env:
+          vulnerable: "1"
+        ports: ["5001:5000"]
+      vampi-secure:
+        image: erev0s/vampi@sha256:d3d562f8fc1660767228018cc9f48a26782321a3f142f319b13592061284bd71
+        env:
+          vulnerable: "0"
+        ports: ["5002:5000"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Wait for both VAmPI containers
+        run: |
+          for port in 5001 5002; do
+            for i in $(seq 1 30); do curl -fs "http://127.0.0.1:$port/" > /dev/null && break; sleep 2; done
+          done
+      - run: python bench/run_vampi.py --out out/RESULTS.md
+      - run: cat out/RESULTS.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vampi-benchmark
+          path: out/

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Access maps, drift between two maps, and policy checks."""
 import json
 from pathlib import Path

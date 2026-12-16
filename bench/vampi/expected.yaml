@@ -1,0 +1,24 @@
+# Ground truth from VAmPI's README ("List of Vulnerabilities") and its source code.
+# The other five listed bugs (SQL injection, enumeration, ReDoS, rate limiting, weak JWT key)
+# are not authorization bugs and are out of scope for authzhunt.
+# Each entry: request:identity pairs that ARE authorization bugs in that mode.
+# Every other non-owner result is expected to be refused or harmless.
+documented:
+  read-book: Broken Object Level Authorization (BOLA)
+  change-password: Unauthorized password change
+  register-as-admin: Mass assignment
+  debug-users: Excessive data exposure through a debug endpoint
+vulnerable:
+  - read-book:name2
+  - read-book:admin
+  - change-password:name2
+  - change-password:admin
+  - register-as-admin:anonymous
+  - debug-users:name1
+  - debug-users:name2
+  - debug-users:anonymous
+secure:
+  # VAmPI keeps the debug endpoint open even in secure mode (its app.py says so).
+  - debug-users:name1
+  - debug-users:name2
+  - debug-users:anonymous

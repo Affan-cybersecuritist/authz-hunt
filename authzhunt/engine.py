@@ -1,14 +1,17 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Replay each recorded request as every identity and judge the responses."""
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import time
 from dataclasses import dataclass, field
 
 import httpx
 
-from .config import TargetConfig, check_host_allowed
+from .config import ConfigError, TargetConfig, check_host_allowed
 from .oracle import Verdict, classify_action, classify_read, similarity
 from .requests_file import Check, ReplayRequest, substitute
 from .seed import dig
@@ -50,11 +53,50 @@ class Runner:
         self.cfg = config
         self.client = client or httpx.Client(timeout=config.timeout_seconds, follow_redirects=False)
         self.vars = dict(config.variables)  # config variables plus this request's harvested ones
+        self.session: dict[str, dict[str, str]] = {}  # identity -> headers from its last login
+        self.logged_in_at: dict[str, float] = {}
+        self.logins = 0
+
+    # ------------------------------------------------------------ sessions
+    def login(self, identity: str) -> None:
+        """Log an identity in with its config's login block and keep the session header."""
+        spec = self.cfg.identities[identity].login
+        if spec is None:
+            return
+        headers = {"Content-Type": "application/json"} if spec.body else {}
+        r = self.client.request(spec.method, self._url(spec.path), headers=headers,
+                                content=spec.body.encode() if spec.body else None)
+        self.client.cookies.clear()
+        if not 200 <= r.status_code < 300:
+            raise ConfigError(f"login for '{identity}' returned {r.status_code}; check its login block")
+        if spec.cookie:
+            token = r.cookies.get(spec.cookie)
+        else:
+            try:
+                token = dig(r.json(), spec.token or "")
+            except ValueError:
+                token = None
+        if token is None or isinstance(token, (dict, list)):
+            where = f"cookie '{spec.cookie}'" if spec.cookie else f"'{spec.token}' in the JSON"
+            raise ConfigError(f"login for '{identity}' worked but no token was found at {where}")
+        value = spec.value.replace("{token}", str(token)).replace("{cookie}", spec.cookie or "")
+        self.session[identity] = {spec.header: value}
+        self.logged_in_at[identity] = time.monotonic()
+        self.logins += 1
+
+    def _ensure_session(self, identity: str) -> None:
+        spec = self.cfg.identities[identity].login
+        if spec is None:
+            return
+        age = time.monotonic() - self.logged_in_at.get(identity, float("-inf"))
+        if identity not in self.session or (spec.refresh_after is not None and age >= spec.refresh_after):
+            self.login(identity)
 
     # ------------------------------------------------------------ sending
     def _headers_for(self, identity: str, base: dict[str, str]) -> dict[str, str]:
         headers = {k: v for k, v in base.items() if k.lower() not in self.cfg.auth_headers}
         headers.update(self.cfg.identities[identity].headers)
+        headers.update(self.session.get(identity, {}))
         return headers
 
     def _url(self, path: str) -> str:
@@ -66,9 +108,29 @@ class Runner:
              body: str | None = None) -> httpx.Response:
         if self.cfg.delay_seconds:
             time.sleep(self.cfg.delay_seconds)
-        content = substitute(body, self.vars).encode() if body else None
-        return self.client.request(method, self._url(path), headers=self._headers_for(identity, headers or {}),
-                                   content=content)
+        self._ensure_session(identity)
+        text = substitute(body, self.vars) if body else None
+        content = text.encode() if text else None
+        sent = dict(headers or {})
+        if text and not any(k.lower() == "content-type" for k in sent) and text.lstrip()[:1] in ("{", "["):
+            sent["Content-Type"] = "application/json"
+        r = self._request(method, path, identity, sent, content)
+        if r.status_code == 401 and self.cfg.identities[identity].login is not None:
+            # The session may have expired mid-run. Log in once more and retry; a second
+            # 401 is a real refusal.
+            self.login(identity)
+            r = self._request(method, path, identity, sent, content)
+        return r
+
+    def _request(self, method: str, path: str, identity: str, headers: dict[str, str],
+                 content: bytes | None) -> httpx.Response:
+        try:
+            return self.client.request(method, self._url(path), headers=self._headers_for(identity, headers),
+                                       content=content)
+        finally:
+            # httpx keeps cookies between requests. Clearing them stops one identity's session
+            # cookie from riding along on the next identity's request.
+            self.client.cookies.clear()
 
     def curl_for(self, req: ReplayRequest, identity: str) -> str:
         """A curl line to reproduce by hand. Identity header values are left as
@@ -77,19 +139,26 @@ class Runner:
         for k, v in req.headers.items():
             if k.lower() not in self.cfg.auth_headers:
                 parts += ["-H", shlex.quote(f"{k}: {v}")]
-        for k in self.cfg.identities[identity].headers:
+        ident = self.cfg.identities[identity]
+        names = list(ident.headers) + ([ident.login.header] if ident.login else [])
+        for k in dict.fromkeys(names):
             parts += ["-H", shlex.quote(f"{k}: <{identity} {k.lower()}>")]
         if req.body:
-            parts += ["--data-raw", shlex.quote(substitute(req.body, self.vars))]
+            body = substitute(req.body, self.vars)
+            if not any(k.lower() == "content-type" for k in req.headers) and body.lstrip()[:1] in ("{", "["):
+                parts += ["-H", shlex.quote("Content-Type: application/json")]
+            parts += ["--data-raw", shlex.quote(body)]
         return " ".join(parts)
 
     def check(self, chk: Check) -> bool:
         """True when the state described by the check holds (i.e. the attack worked)."""
-        r = self.send(chk.method, chk.path, chk.as_identity)
+        r = self.send(chk.method, chk.path, chk.as_identity, body=chk.body)
         if chk.expect_status is not None and r.status_code != chk.expect_status:
             return False
         text = r.text
         if any(s not in text for s in chk.expect_contains):
+            return False
+        if any(re.search(pat, text, re.S) is None for pat in chk.expect_match):
             return False
         return not any(s in text for s in chk.expect_absent)
 
@@ -117,7 +186,7 @@ class Runner:
 
     def _reset(self, req: ReplayRequest) -> None:
         for step in req.reset:
-            self.send(step.method, step.path, step.as_identity)
+            self.send(step.method, step.path, step.as_identity, body=step.body)
 
     # ------------------------------------------------------------ running
     def run_request(self, req: ReplayRequest) -> list[Result]:

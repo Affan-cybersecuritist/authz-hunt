@@ -44,6 +44,10 @@ flowchart TB
 | The HTML report can't run code from a target's response | `html_report.e` escapes every value; CSP allows only the report's own hashed style and script |
 | Seeding passwords come from environment variables, never files | `seed.py` (`{env:NAME}`) |
 
+## Sessions
+
+An identity with a `login` block gets its session header from a login call, not from the config file. The runner logs in before that identity's first request, again once `refresh_after` seconds have passed, and once more on a `401` before treating the answer as a refusal (a second `401` is a real refusal). httpx keeps cookies across requests on one client, so the runner clears the cookie jar after every request: otherwise a session cookie set for Alice would be sent with Bob's next request and hide a real bug. `{env:NAME}` placeholders are filled from the environment when the config loads; a missing variable is an error, never an empty string.
+
 ## Why canaries instead of response diffing
 
 Diffing a response against the owner's is the usual approach (Autorize compares lengths and content). It fails on pages that differ per user anyway (timestamps, CSRF tokens, the caller's own name) and on endpoints that return an empty `200`. A canary is a unique string the tester planted in one user's object; finding it in another user's response is direct evidence, with no threshold to tune. The cost is setup: someone has to plant canaries, which is what `seed` automates. Similarity to the owner's response is still computed and used to rank `ALLOWED_NO_LEAK` results for manual review.

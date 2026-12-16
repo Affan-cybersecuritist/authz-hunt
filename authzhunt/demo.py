@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """`authzhunt demo`: start the bundled vulnerable API on localhost and scan it.
 
 One command shows the whole tool working: it needs no app, no Burp and no

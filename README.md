@@ -54,6 +54,19 @@ Most authorization testers (Burp Autorize, AuthMatrix) judge a replay by its sta
 | Fitting into a pipeline | A GitHub Action, SARIF for code scanning, exit codes, the run's summary page, a Docker image. |
 | Pointing it at the wrong site | Requests go only to localhost, private IPs and local names (Docker services, `*.local`, `*.internal`). Public hosts are refused, even with an override. |
 
+## Tested on an app it wasn't built for
+
+The demo API ships with this repo, so finding its bugs proves little. [`bench/`](bench/) scores authzhunt on [VAmPI](https://github.com/erev0s/VAmPI), an intentionally vulnerable API that someone else wrote to measure API security tools. VAmPI has a switch that turns its bugs on and off, which gives a ground truth for missed bugs and for false alarms. CI reruns it on every push.
+
+| VAmPI mode | Authorization bugs present | Found | Missed | False alarms |
+|---|:-:|:-:|:-:|:-:|
+| vulnerable | 8 | 8 | 0 | 0 |
+| fixed | 3 | 3 | 0 | 0 |
+
+A check that flags any non-owner `2xx`, on the same requests, raises 3 and 6 false alarms. In fixed mode VAmPI answers `204` when Bob "changes" Alice's password (it changes Bob's own) and `200` when anyone registers with `admin: true` (it drops the field). authzhunt checks the effect and marks those `ACCEPTED_NO_EFFECT`. The 3 bugs left in fixed mode are VAmPI's debug endpoint, which its own source keeps open in both modes.
+
+This is a small benchmark (4 documented authorization bugs, 22 request and identity pairs) with a requests file written for VAmPI. Full table: [bench/vampi/RESULTS.md](bench/vampi/RESULTS.md).
+
 ## Quick start
 
 ```bash
@@ -114,6 +127,22 @@ requests:
     verify: {method: GET, path: /api/invoices/{invoice_id}, as: alice, expect_status: 404}
     reset: [{method: POST, path: /api/test/reset}]
 ```
+
+### Real logins
+
+Hard-coded tokens expire mid-run, and an expired token looks exactly like a refusal. An identity can log itself in instead, with the password read from an environment variable (a CI secret) so it never sits in a file:
+
+```yaml
+identities:
+  alice:
+    login:
+      path: /api/login
+      body: {email: alice@test.local, password: "{env:ALICE_PASSWORD}"}
+      token: data.access_token      # JSON path in the response; or cookie: sessionid
+      refresh_after: 600            # seconds; log in again before the app's session runs out
+```
+
+authzhunt logs in before the identity's first request, logs in again after `refresh_after`, and on a `401` logs in once more and retries before calling it a refusal. Cookies never carry over from one identity's request to the next.
 
 Candidates are leads, not findings. Reproduce each one by hand (the report gives a `curl` line, with tokens replaced by placeholders) before calling it a bug. The [walkthrough](docs/walkthrough.md) goes through all of this step by step on the demo API.
 
@@ -215,21 +244,33 @@ action.yml            the GitHub Action
 docs/                 architecture, a beginner walkthrough, and a filled-in threat model
 templates/            threat model, finding report, disclosure log, coverage and hand-testing sheets
 tests/                unit and end-to-end tests (the demo API is the ground truth)
+bench/                the VAmPI benchmark: config, requests, policy, ground truth and runner
 ```
 
 ## Development
 
 ```bash
 pip install -e ".[dev]"
-pytest --cov          # 136 tests, about 95% line coverage
+pytest --cov          # 148 tests, about 95% line coverage
 ruff check . && mypy authzhunt
 ```
 
-CI runs lint, type checks, tests on Python 3.10 to 3.15, the demo end to end, the GitHub Action against the fixed and the vulnerable demo API (it must pass one and fail the other), a package build and a Docker build. See [CONTRIBUTING.md](CONTRIBUTING.md).
+CI runs lint, type checks, tests on Python 3.10 to 3.15, the demo end to end, the GitHub Action against the fixed and the vulnerable demo API (it must pass one and fail the other), the VAmPI benchmark, a package build and a Docker build. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Known limitations
+
+- It tests only the requests you give it. An endpoint missing from the requests file is untested, and the access map shows it as missing rather than safe.
+- It needs setup a scanner doesn't: two or more test users, planted canary data, and `verify` checks for actions. That setup is what lets it prove a leak instead of guessing, and it is also the main cost.
+- Results depend on a repeatable test database. A baseline taken against different seed data will drift for reasons that have nothing to do with authorization.
+- No real-world finding yet. The benchmark above uses known, planted bugs.
 
 ## Responsible use
 
 authzhunt is for apps you run yourself or are authorized to test. It refuses non-local hosts by design; please don't patch that out. If you find a bug in someone else's software with it, report it privately to the maintainers first (see [templates/disclosure-log.md](templates/disclosure-log.md)). To report a security problem in authzhunt itself, see [SECURITY.md](SECURITY.md).
+
+## Author
+
+Designed and built by Mohamed Affan ([@Affan-cybersecuritist](https://github.com/Affan-cybersecuritist)). Every report authzhunt writes ends with this project's name and link.
 
 ## License
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """OpenAPI import: schema samples, $refs, Swagger 2, and a full import-then-scan."""
 import json
 from pathlib import Path

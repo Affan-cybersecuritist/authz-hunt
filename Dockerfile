@@ -9,7 +9,8 @@ FROM python:3.15-slim
 LABEL org.opencontainers.image.title="authzhunt" \
       org.opencontainers.image.description="Find broken authorization by replaying requests as other users" \
       org.opencontainers.image.source="https://github.com/Affan-cybersecuritist/authz-hunt" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.authors="Mohamed Affan"
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY --from=build /dist/*.whl /tmp/
 COPY authzhunt/examples /opt/authzhunt/examples

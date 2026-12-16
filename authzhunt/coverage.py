@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Coverage table (module 6): which endpoint and bug family was tested, by what, and which
 tool caught each bug that hand testing confirmed.
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """End-to-end: run the harness against the demo API, whose bugs are all known.
 
 Vulnerable mode must flag exactly the planted bugs. Hardened mode must flag

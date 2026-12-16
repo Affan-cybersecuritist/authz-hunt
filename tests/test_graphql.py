@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """GraphQL requests (queries are reads, mutations are actions, 200+errors is a refusal)."""
 import json
 from pathlib import Path

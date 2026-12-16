@@ -147,6 +147,7 @@ Autorize is a Burp extension that does the same replay while you browse.
   python -m authzhunt run --config out/seeded.config.yaml --requests authzhunt/examples/notes-api.seeded-requests.yaml --out out/seeded
   ```
   Passwords stay in environment variables, never in the recipe. The seeded config holds live tokens, so it lives in `out/`, which git ignores.
+- **Logging in automatically:** give each identity a `login` block (see "Real logins" in the README) and keep its password in an environment variable such as `ALICE_PASSWORD`. authzhunt logs in again when the session runs out, so long runs don't turn into a wall of false "denied" results.
 - **Logging in by hand (if an app's login is awkward):** log in as each test user in Burp's browser and copy their `Cookie` or `Authorization` header into the config. Give their private items titles like `CANARY-bob-invoice-8f2c`.
 - **Recording:** browse as one user, then export Proxy history as a HAR file and run `python -m authzhunt import-har capture.har --owner alice --host localhost:3000 > requests.yaml`. Label each request with its family by hand.
 - **Before testing:** write a one-page threat model from `templates/threat-model.md`. `docs/threat-model-example.md` shows one filled in for the practice app. Read it after Part 4 and check that it lists all the bugs you found.

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Access maps: who could do what, saved as a file a team reviews like code.
 
 A run answers "is there a bug right now?". An access map answers a different
@@ -21,6 +23,7 @@ from typing import Any
 
 import yaml
 
+from . import signature
 from .config import ConfigError
 from .engine import Result
 from .oracle import Verdict
@@ -78,6 +81,7 @@ def build_map(results: list[Result], target: str) -> dict[str, Any]:
 
 def dump_map(m: dict[str, Any]) -> str:
     head = ("# authzhunt access map: what the app allowed, per request and identity.\n"
+            f"# Made with {signature()}\n"
             "# Commit it next to your tests. In CI, `authzhunt run --baseline authz-map.yaml` fails\n"
             "# when a change gives an identity access it didn't have here.\n"
             "# owner = the identity whose object it is; leak/write = proven access to someone else's data;\n"

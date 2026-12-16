@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Load the requests to replay, from a YAML file or a browser/Burp HAR export.
 
 Each request is something one identity (its owner) legitimately did, such as
@@ -47,6 +49,8 @@ class Check:
     expect_status: int | None = None
     expect_contains: list[str] = field(default_factory=list)
     expect_absent: list[str] = field(default_factory=list)
+    expect_match: list[str] = field(default_factory=list)  # regular expressions
+    body: str | None = None
 
 
 @dataclass
@@ -137,6 +141,15 @@ def substitute(text: str, variables: dict[str, str]) -> str:
 
 
 def _check(spec: dict, default_as: str) -> Check:
+    body = spec.get("body")
+    if body is not None and not isinstance(body, str):
+        body = json.dumps(body)
+    patterns = [str(x) for x in spec.get("expect_match") or []]
+    for pat in patterns:
+        try:
+            re.compile(pat)
+        except re.error as e:
+            raise ConfigError(f"bad expect_match pattern {pat!r}: {e}") from e
     return Check(
         method=spec.get("method", "GET").upper(),
         path=spec["path"],
@@ -144,6 +157,8 @@ def _check(spec: dict, default_as: str) -> Check:
         expect_status=spec.get("expect_status"),
         expect_contains=list(spec.get("expect_contains") or []),
         expect_absent=list(spec.get("expect_absent") or []),
+        expect_match=patterns,
+        body=body,
     )
 
 

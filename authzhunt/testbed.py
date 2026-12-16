@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """A tiny, deliberately vulnerable notes API used to test the harness.
 
 It is a test fixture, not a target. Every bug in it is known, so the tests can

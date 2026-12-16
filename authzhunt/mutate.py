@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Generate attack variants from one recorded request.
 
 You record what one user did; these turn it into attacks the tool runs for you.

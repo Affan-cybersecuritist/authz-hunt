@@ -1,0 +1,35 @@
+# authzhunt config for VAmPI (https://github.com/erev0s/VAmPI), an intentionally
+# vulnerable API built to measure API security tools. Run it locally only:
+#   docker run -d -p 5001:5000 -e vulnerable=1 erev0s/vampi
+# bench/run_vampi.py sets the passwords and books below before each run.
+#
+# VAmPI's tokens live 60 seconds, so each identity logs itself in and refreshes
+# before expiry. On a real app, keep passwords out of the file with {env:NAME}.
+name: VAmPI
+base_url: http://127.0.0.1:5001
+identities:
+  name1:
+    login:
+      path: /users/v1/login
+      body: {username: name1, password: bench-name1-CANARY-pw-7c1e}
+      token: auth_token
+      refresh_after: 45
+  name2:
+    login:
+      path: /users/v1/login
+      body: {username: name2, password: bench-name2-CANARY-pw-3b9d}
+      token: auth_token
+      refresh_after: 45
+  admin:
+    role: admin
+    login:
+      path: /users/v1/login
+      body: {username: admin, password: bench-admin-CANARY-pw-a52f}
+      token: auth_token
+      refresh_after: 45
+canaries:
+  - {value: CANARY-book-name1-41f0, owner: name1}
+  - {value: CANARY-book-name2-88c2, owner: name2}
+  - {value: bench-name1-CANARY-pw-7c1e, owner: name1}
+  - {value: bench-name2-CANARY-pw-3b9d, owner: name2}
+  - {value: bench-admin-CANARY-pw-a52f, owner: admin}

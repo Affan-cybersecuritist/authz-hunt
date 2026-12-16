@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Decide what one replayed response means.
 
 The rule of thumb: a status code alone is weak evidence (many apps return 200

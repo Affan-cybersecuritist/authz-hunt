@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """SARIF 2.1.0 output, so results show up in GitHub code scanning, GitLab, or
 any security dashboard that reads SARIF.
 
@@ -12,7 +14,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import __version__
+from . import __author__, __url__, __version__
 from .engine import Result
 from .oracle import CANDIDATES, REVIEW
 from .requests_file import FAMILIES
@@ -149,8 +151,8 @@ def to_sarif(results: list[Result], requests_path: str | Path | None = None,
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
         "runs": [{
-            "tool": {"driver": {"name": "authzhunt", "version": __version__,
-                                "informationUri": "https://github.com/Affan-cybersecuritist/authz-hunt",
+            "tool": {"driver": {"name": "authzhunt", "version": __version__, "organization": __author__,
+                                "informationUri": __url__,
                                 "rules": rules}},
             "results": sarif_results,
         }],

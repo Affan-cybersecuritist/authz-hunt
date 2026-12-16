@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """HTML report, SARIF output, results round trip, exit codes and the demo command."""
 import base64
 import hashlib

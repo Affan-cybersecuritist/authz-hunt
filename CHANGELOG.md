@@ -2,6 +2,18 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-16
+
+### Added
+- Benchmark on VAmPI, an outside intentionally vulnerable API, in its vulnerable and fixed modes (`bench/run_vampi.py`), with a status-code-only comparison. It runs in CI and fails on any miss or false alarm.
+- Real logins: an identity's `login` block logs it in, refreshes the session after `refresh_after` seconds, and logs in again once on a `401`. Token from a JSON path or a cookie.
+- `{env:NAME}` in identity headers and login bodies, so passwords and tokens come from CI secrets. A missing variable stops the run with a clear error.
+- `verify` checks can send a `body` and match regular expressions (`expect_match`).
+- Every report, the access map, SARIF and `--version` name the author and the project link. `CITATION.cff`.
+
+### Fixed
+- A session cookie set during one identity's request no longer rides along on the next identity's request.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

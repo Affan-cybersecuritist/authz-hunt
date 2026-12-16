@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Command line: `authzhunt run|demo|diff|check|map|report|seed|import-har|import-openapi|coverage`.
 
 Exit codes for `run`, `diff` and `check` (so they can gate a CI pipeline):
@@ -16,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from . import __version__
+from . import __author__, __version__, signed
 from .accessmap import (
     build_map,
     check_policy,
@@ -45,7 +47,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="authzhunt",
         description="Replay requests as other users to find broken object- and function-level "
                     "authorization (OWASP API1/API3/API5) in apps you run locally.")
-    p.add_argument("--version", action="version", version=f"authzhunt {__version__}")
+    p.add_argument("--version", action="version", version=f"authzhunt {__version__} by {__author__}")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
     run = sub.add_parser("run", help="replay requests as every identity and write reports")
@@ -185,14 +187,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "diff":
             old, new = load_map(args.old), load_map(args.new)
             diffs = diff_maps(old, new)
-            md = drift_markdown(diffs, old.get("target", args.old), new.get("target", args.new))
+            md = signed(drift_markdown(diffs, old.get("target", args.old), new.get("target", args.new)))
             _emit(md, args.out)
             _step_summary(md)
             return 2 if args.fail_on == "widened" and widened(diffs) else 0
         if args.cmd == "check":
             amap = load_map(args.map)
             found = check_policy(amap, load_policy(args.policy))
-            md = policy_markdown(found, amap.get("target", args.map))
+            md = signed(policy_markdown(found, amap.get("target", args.map)))
             _emit(md, args.out)
             _step_summary(md)
             return 2 if args.fail_on == "exposed" and exposed(found) else 0
@@ -255,10 +257,10 @@ def main(argv: list[str] | None = None) -> int:
         drift = len(widened(changes or [])) + len(exposed(violations or []))
         if changes is not None:
             print(f"{len(widened(changes))} accesses widened since the baseline (see drift.md)")
-            _step_summary(drift_markdown(changes, args.baseline, cfg.name))
+            _step_summary(signed(drift_markdown(changes, args.baseline, cfg.name)))
         if violations is not None:
             print(f"{len(exposed(violations))} accesses the policy denies (see policy.md)")
-            _step_summary(policy_markdown(violations, cfg.name))
+            _step_summary(signed(policy_markdown(violations, cfg.name)))
         if args.open:
             webbrowser.open((out / "report.html").resolve().as_uri())
         if args.fail_on == "never":

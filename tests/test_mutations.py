@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Generated attacks (id_swap, rebind, mass_assign) and harvested chains."""
 from pathlib import Path
 

@@ -1,0 +1,67 @@
+# What each VAmPI user legitimately does. authzhunt replays each one as everyone else.
+requests:
+  - id: read-book
+    note: a user reads their own book and its secret
+    owner: name1
+    method: GET
+    path: /books/v1/bench-name1-book
+    family: direct
+
+  - id: list-books
+    note: public list of titles; it should not hold anyone's secret
+    owner: name1
+    method: GET
+    path: /books/v1
+    family: direct
+
+  - id: debug-users
+    note: a debug endpoint left in the API
+    owner: admin
+    method: GET
+    path: /users/v1/_debug
+    family: bfla
+
+  - id: change-password
+    note: a user changes their own password
+    owner: name1
+    method: PUT
+    path: /users/v1/name1/password
+    body: {password: authzhunt-changed-pw}
+    family: action
+    verify:
+      method: POST
+      path: /users/v1/login
+      as: anonymous
+      body: {username: name1, password: authzhunt-changed-pw}
+      expect_contains: [auth_token]
+    reset:
+      - {method: PUT, path: /users/v1/name1/password, as: name1, body: {password: bench-name1-CANARY-pw-7c1e}}
+      - {method: PUT, path: /users/v1/name2/password, as: name2, body: {password: bench-name2-CANARY-pw-3b9d}}
+      - {method: PUT, path: /users/v1/admin/password, as: admin, body: {password: bench-admin-CANARY-pw-a52f}}
+
+  - id: register-as-admin
+    note: sign-up with an extra admin field the client should never control
+    owner: admin
+    only_as: [anonymous]
+    method: POST
+    path: /users/v1/register
+    body: {username: bench-ma, password: bench-ma-pass, email: bench-ma@authzhunt.test, admin: true}
+    family: mass_assignment
+    verify:
+      method: GET
+      path: /users/v1/_debug
+      as: anonymous
+      expect_match: ['"admin":\s*true,\s*"email":\s*"bench-ma@authzhunt\.test"']
+    reset:
+      - {method: DELETE, path: /users/v1/bench-ma, as: admin}
+
+  - id: delete-user
+    note: only an admin may delete a user
+    owner: admin
+    method: DELETE
+    path: /users/v1/bench-victim
+    family: bfla
+    verify: {method: GET, path: /users/v1/bench-victim, as: anonymous, expect_status: 404}
+    reset:
+      - {method: POST, path: /users/v1/register, as: anonymous,
+         body: {username: bench-victim, password: bench-victim-pass, email: victim@authzhunt.test}}

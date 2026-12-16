@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use authzhunt in research or a report, please cite it as below."
+title: "authzhunt: authorization regression testing for web APIs"
+type: software
+authors:
+  - given-names: Mohamed
+    family-names: Affan
+version: 0.4.0
+date-released: 2026-12-16
+license: MIT
+repository-code: "https://github.com/Affan-cybersecuritist/authz-hunt"
+keywords: [authorization, BOLA, IDOR, BFLA, API security, regression testing]

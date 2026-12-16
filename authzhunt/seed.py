@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Seed test data through the app's own API and write a ready config.
 
 A recipe is a list of steps. Each step is one HTTP request, sent as one

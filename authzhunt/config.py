@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Load and check a target config.
 
 A target config says where the app runs, who the test users are, and which
@@ -8,6 +10,9 @@ contains a string that only Alice's note holds, Bob saw Alice's note.
 from __future__ import annotations
 
 import ipaddress
+import json
+import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -30,12 +35,64 @@ class ConfigError(ValueError):
     pass
 
 
+_ENV = re.compile(r"\{env:([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def expand_env(value: str, where: str) -> str:
+    """Replace {env:NAME} with the environment variable, so tokens and passwords
+    can come from CI secrets instead of sitting in a committed config."""
+    def repl(m: re.Match) -> str:
+        if m.group(1) not in os.environ:
+            raise ConfigError(f"{where}: environment variable {m.group(1)} is not set")
+        return os.environ[m.group(1)]
+    return _ENV.sub(repl, value)
+
+
+@dataclass
+class Login:
+    """How to log an identity in, so a run survives short-lived sessions.
+
+    The token is read from the JSON response (`token: data.access_token`) or
+    from a cookie the response sets (`cookie: sessionid`), then sent as
+    `header: value` with {token} filled in."""
+    method: str
+    path: str
+    body: str | None = None
+    token: str | None = None
+    cookie: str | None = None
+    header: str = "Authorization"
+    value: str = "Bearer {token}"
+    refresh_after: float | None = None  # seconds; log in again before the session can expire
+
+
 @dataclass
 class Identity:
     name: str
     headers: dict[str, str] = field(default_factory=dict)
     tenant: str | None = None
     role: str | None = None
+    login: Login | None = None
+
+
+def _login(name: str, spec: object) -> Login:
+    if not isinstance(spec, dict) or "path" not in spec:
+        raise ConfigError(f"identity '{name}': login needs at least a path")
+    if bool(spec.get("token")) == bool(spec.get("cookie")):
+        raise ConfigError(f"identity '{name}': login needs exactly one of token (JSON path) or cookie (name)")
+    body = spec.get("body")
+    if body is not None and not isinstance(body, str):
+        body = json.dumps(body)
+    refresh = spec.get("refresh_after")
+    return Login(
+        method=str(spec.get("method", "POST")).upper(),
+        path=str(spec["path"]),
+        body=expand_env(body, f"identity '{name}' login") if body is not None else None,
+        token=spec.get("token"),
+        cookie=spec.get("cookie"),
+        header=str(spec.get("header", "Authorization")),
+        value=str(spec.get("value", "Bearer {token}" if spec.get("token") else "{cookie}={token}")),
+        refresh_after=float(refresh) if refresh is not None else None,
+    )
 
 
 @dataclass
@@ -129,9 +186,11 @@ def parse_config(data: dict) -> TargetConfig:
         spec = spec or {}
         identities[name] = Identity(
             name=name,
-            headers={str(k): str(v) for k, v in (spec.get("headers") or {}).items()},
+            headers={str(k): expand_env(str(v), f"identity '{name}' header {k}")
+                     for k, v in (spec.get("headers") or {}).items()},
             tenant=spec.get("tenant"),
             role=spec.get("role"),
+            login=_login(name, spec["login"]) if spec.get("login") else None,
         )
     if len(identities) < 3:
         raise ConfigError("define at least two identities (plus the built-in anonymous)")

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Turn an OpenAPI 3 (or Swagger 2) spec into a starting requests file.
 
 Most APIs publish a spec (FastAPI at /openapi.json, Django REST Framework with

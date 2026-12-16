@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Mohamed Affan
 """Write results as JSON (for scripts) and Markdown (for people)."""
 from __future__ import annotations
 
@@ -6,6 +8,7 @@ from collections import OrderedDict
 from dataclasses import asdict
 from pathlib import Path
 
+from . import signed
 from .accessmap import Change, Violation, build_map, drift_markdown, dump_map, policy_markdown
 from .engine import Result
 from .html_report import to_html
@@ -111,14 +114,14 @@ def write_reports(results: list[Result], target: str, out_dir: str | Path,
     out.mkdir(parents=True, exist_ok=True)
     j, m = out / "results.json", out / "report.md"
     j.write_text(to_json(results), encoding="utf-8")
-    m.write_text(to_markdown(results, target), encoding="utf-8")
+    m.write_text(signed(to_markdown(results, target)), encoding="utf-8")
     (out / "report.html").write_text(to_html(results, target, changes=changes, violations=violations),
                                      encoding="utf-8")
     (out / "results.sarif").write_text(to_sarif(results, requests_path, changes=changes, violations=violations),
                                        encoding="utf-8")
     (out / "authz-map.yaml").write_text(dump_map(build_map(results, target)), encoding="utf-8")
     if changes is not None:
-        (out / "drift.md").write_text(drift_markdown(changes, baseline_name, target), encoding="utf-8")
+        (out / "drift.md").write_text(signed(drift_markdown(changes, baseline_name, target)), encoding="utf-8")
     if violations is not None:
-        (out / "policy.md").write_text(policy_markdown(violations, target), encoding="utf-8")
+        (out / "policy.md").write_text(signed(policy_markdown(violations, target)), encoding="utf-8")
     return j, m

@@ -1,0 +1,16 @@
+# Who should be able to do what in VAmPI, written from its documentation.
+authzhunt_policy: 1
+roles:
+  admin: [admin]
+default: [owner]
+rules:
+  - match: "GET /books/v1"
+    allow: [anyone]
+  - match: "GET /books/v1/*"
+    allow: [owner]
+  - match: "GET /users/v1/_debug"
+    allow: []                 # a debug endpoint nobody should reach
+  - match: "DELETE /users/v1/*"
+    allow: [admin]
+  - id: register-as-admin
+    allow: []                 # signing up must never make you an admin
