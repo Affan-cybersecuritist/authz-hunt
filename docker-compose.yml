@@ -20,8 +20,8 @@ services:
       - ./out:/work/out
     command:
       - run
-      - --config=/usr/local/lib/python3.12/site-packages/authzhunt/examples/notes-api.config.yaml
-      - --requests=/usr/local/lib/python3.12/site-packages/authzhunt/examples/notes-api.requests.yaml
+      - --config=/opt/authzhunt/examples/notes-api.config.yaml
+      - --requests=/opt/authzhunt/examples/notes-api.requests.yaml
       - --base-url=http://demo-api:8000
       - --allow-host=demo-api
       - --out=out/compose

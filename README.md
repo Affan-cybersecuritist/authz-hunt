@@ -152,7 +152,7 @@ pytest --cov          # 97 tests, about 94% line coverage
 ruff check . && mypy authzhunt
 ```
 
-CI runs lint, type checks, tests on Python 3.10 to 3.13, the demo end to end, a package build and a Docker build. See [CONTRIBUTING.md](CONTRIBUTING.md).
+CI runs lint, type checks, tests on Python 3.10 to 3.15, the demo end to end, a package build and a Docker build. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Responsible use
 

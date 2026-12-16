@@ -19,7 +19,7 @@ mypy authzhunt
 pytest --cov
 ```
 
-CI runs the same checks on Python 3.10 to 3.13.
+CI runs the same checks on Python 3.10 to 3.15.
 
 ## Changing how results are judged
 

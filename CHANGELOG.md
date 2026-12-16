@@ -12,7 +12,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - `report`: rebuild all reports from `results.json`.
 - `run` options: `--fail-on` for CI gating, `--base-url`, `--allow-host`, `--open`, and several `--requests` files in one run.
 - Dockerfile (non-root) and a compose file that scans the demo API from a second container.
-- CI: ruff (including security rules), mypy, tests on Python 3.10 to 3.13 with a coverage floor, the demo end to end, package and Docker builds. CodeQL and Dependabot.
+- CI: ruff (including security rules), mypy, tests on Python 3.10 to 3.15 with a coverage floor, the demo end to end, package and Docker builds. CodeQL and Dependabot.
 - `SECURITY.md`, `CONTRIBUTING.md`, architecture notes, MIT license.
 
 ### Changed
