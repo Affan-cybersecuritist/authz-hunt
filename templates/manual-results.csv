@@ -1,0 +1,3 @@
+method,endpoint,family,result,notes
+GET,/api/notes/{id},direct,vulnerable,"Bob read Alice's note (example row, replace with yours)"
+GET,/api/admin/users,bfla,not tested,

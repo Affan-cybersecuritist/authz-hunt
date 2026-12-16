@@ -1,0 +1,61 @@
+# What each user legitimately did. The harness replays every request as
+# every other identity. Label each request with its family by hand.
+requests:
+  - id: list-my-notes
+    owner: alice
+    method: GET
+    path: /api/notes
+    note: negative control; each user only sees their own list
+
+  - id: read-note
+    owner: alice
+    method: GET
+    path: /api/notes/{alice_note}
+    family: direct
+    allowed: [dave]
+
+  - id: edit-note
+    owner: alice
+    method: PATCH
+    path: /api/notes/{alice_note}
+    headers: {Content-Type: application/json}
+    body: {text: "edited CANARY-replay-edit-55aa"}
+    family: action
+    allowed: [dave]
+    verify: {method: GET, path: "/api/notes/{alice_note}", as: alice, expect_contains: [CANARY-replay-edit-55aa]}
+    reset: [{method: POST, path: /api/_reset}]
+
+  - id: delete-note
+    owner: alice
+    method: DELETE
+    path: /api/notes/{alice_note}
+    family: action
+    allowed: [dave]
+    verify: {method: GET, path: "/api/notes/{alice_note}", as: alice, expect_status: 404}
+    reset: [{method: POST, path: /api/_reset}]
+
+  - id: org-members
+    owner: alice
+    method: GET
+    path: /api/orgs/org1/members
+    family: tenant
+    allowed: [bob, dave]
+
+  - id: active-project
+    owner: alice
+    method: GET
+    path: /api/projects/1
+    family: workflow
+    note: negative control; active projects are checked
+
+  - id: archived-project
+    owner: alice
+    method: GET
+    path: /api/projects/2
+    family: workflow
+
+  - id: admin-user-list
+    owner: dave
+    method: GET
+    path: /api/admin/users
+    family: bfla

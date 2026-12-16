@@ -1,0 +1,34 @@
+# Module 5: GraphQL requests. Queries count as reads even though they're POSTs;
+# mutations count as state changes. Refusals that come back as HTTP 200 with
+# `errors` and no data count as denied.
+#   python -m authzhunt run --config examples/notes-api.config.yaml --requests examples/notes-api.graphql.yaml
+requests:
+  - id: gql-my-notes
+    owner: alice
+    path: /graphql
+    graphql:
+      operation_name: MyNotes
+      query: "query MyNotes { myNotes { id text } }"
+    note: negative control; each user only sees their own list
+
+  - id: gql-note
+    owner: alice
+    path: /graphql
+    family: direct
+    allowed: [dave]
+    graphql:
+      operation_name: Note
+      query: "query Note($id: ID!) { note(id: $id) { id text } }"
+      variables: {id: "{alice_note}"}
+
+  - id: gql-delete-note
+    owner: alice
+    path: /graphql
+    family: action
+    allowed: [dave]
+    graphql:
+      operation_name: DeleteNote
+      query: "mutation DeleteNote($id: ID!) { deleteNote(id: $id) { id } }"
+      variables: {id: "{alice_note}"}
+    verify: {method: GET, path: "/api/notes/{alice_note}", as: alice, expect_status: 404}
+    reset: [{method: POST, path: /api/_reset}]

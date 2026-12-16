@@ -1,0 +1,56 @@
+# Module 4: attacks the tool generates from a few recorded requests.
+#   python -m authzhunt run --config examples/notes-api.config.yaml --requests examples/notes-api.mutations.yaml
+requests:
+  # Recorded as alice. id_swap makes a copy that points at carol's note
+  # (another org), which everyone else then tries.
+  - id: read-note
+    owner: alice
+    method: GET
+    path: /api/notes/{alice_note}
+    family: direct
+    allowed: [dave]
+    mutations_only: true
+    mutations:
+      - id_swap: {from: alice_note, to: carol_note, owner: carol}
+
+  # Alice creating her own note is fine. The rebind variant adds
+  # owner: carol and checks whether the note lands in carol's list.
+  - id: create-note
+    owner: alice
+    method: POST
+    path: /api/notes
+    headers: {Content-Type: application/json}
+    body: {text: "Rebind probe CANARY-rebind-61c2"}
+    mutations_only: true
+    mutations:
+      - rebind:
+          fields: {owner: carol}
+          victim: carol
+          verify: {path: /api/notes, as: carol, expect_contains: [CANARY-rebind-61c2]}
+    reset: [{method: POST, path: /api/_reset}]
+
+  # Alice updating her display name is fine. The mass-assignment variant
+  # adds role: admin and checks whether her account became an admin.
+  - id: update-profile
+    owner: alice
+    method: PATCH
+    path: /api/me
+    headers: {Content-Type: application/json}
+    body: {display_name: "Alice A"}
+    mutations_only: true
+    mutations:
+      - mass_assign:
+          fields: {role: admin}
+          verify: {path: /api/me, expect_contains: ['"role":"admin"']}
+    reset: [{method: POST, path: /api/_reset}]
+
+  # Chained: carol (org2) first picks up org1's note IDs from a leaky index,
+  # then the read is replayed with the harvested ID.
+  - id: chained-read-note
+    owner: alice
+    method: GET
+    path: /api/notes/{harvested_note}
+    family: chained
+    allowed: [dave]
+    harvest:
+      - {path: /api/orgs/org1/note-ids, as: carol, save: {harvested_note: ids.0}}

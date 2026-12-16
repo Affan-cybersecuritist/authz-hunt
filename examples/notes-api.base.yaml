@@ -1,0 +1,10 @@
+# Base config for `authzhunt seed`: only the app's address and who the test users are.
+# Tokens, canaries and object IDs get filled in by the recipe.
+name: notes-api demo (seeded)
+base_url: http://127.0.0.1:8765
+
+identities:
+  alice: {tenant: org1, role: user}
+  bob:   {tenant: org1, role: user}
+  dave:  {tenant: org1, role: admin}
+  carol: {tenant: org2, role: user}

@@ -1,0 +1,26 @@
+# Target config for the bundled demo API (testbed/notes_api.py).
+# Copy this file for each real app you test and change the values.
+name: notes-api demo
+base_url: http://127.0.0.1:8765
+delay_seconds: 0
+
+identities:
+  alice: {tenant: org1, role: user,  headers: {Authorization: "Bearer tok-alice"}}
+  bob:   {tenant: org1, role: user,  headers: {Authorization: "Bearer tok-bob"}}
+  dave:  {tenant: org1, role: admin, headers: {Authorization: "Bearer tok-dave"}}
+  carol: {tenant: org2, role: user,  headers: {Authorization: "Bearer tok-carol"}}
+
+# Unique strings seeded into each user's private objects.
+canaries:
+  - {value: CANARY-alice-note-a1f3, owner: alice, visible_to: [dave]}
+  - {value: CANARY-bob-note-c3d9, owner: bob, visible_to: [dave]}
+  - {value: CANARY-carol-note-0b7a, owner: carol}
+  - {value: CANARY-alice-active-proj-19be, owner: alice}
+  - {value: CANARY-alice-archived-proj-77c2, owner: alice}
+  - {value: CANARY-org1-roster-5d0e, owner: alice, visible_to: [bob, dave]}
+  - {value: CANARY-org2-roster-9a41, owner: carol}
+  - {value: CANARY-admin-userlist-e8b4, owner: dave}
+
+variables:
+  alice_note: "1"
+  carol_note: "3"

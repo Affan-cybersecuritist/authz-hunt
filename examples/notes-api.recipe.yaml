@@ -1,0 +1,57 @@
+# Seeding recipe for the demo API. Copy and adapt one per real app.
+# Run:  set the four *_PASSWORD variables, then
+#   python -m authzhunt seed --config examples/notes-api.base.yaml --recipe examples/notes-api.recipe.yaml
+# For the demo the passwords are alice-pass, bob-pass, dave-pass, carol-pass.
+steps:
+  # 1. Log each test user in and store their token.
+  - name: login-alice
+    method: POST
+    path: /api/login
+    body: {username: alice, password: "{env:ALICE_PASSWORD}"}
+    save: {alice_token: token}
+    set_header: {identity: alice, header: Authorization, value: "Bearer {alice_token}"}
+  - name: login-bob
+    method: POST
+    path: /api/login
+    body: {username: bob, password: "{env:BOB_PASSWORD}"}
+    save: {bob_token: token}
+    set_header: {identity: bob, header: Authorization, value: "Bearer {bob_token}"}
+  - name: login-dave
+    method: POST
+    path: /api/login
+    body: {username: dave, password: "{env:DAVE_PASSWORD}"}
+    save: {dave_token: token}
+    set_header: {identity: dave, header: Authorization, value: "Bearer {dave_token}"}
+  - name: login-carol
+    method: POST
+    path: /api/login
+    body: {username: carol, password: "{env:CAROL_PASSWORD}"}
+    save: {carol_token: token}
+    set_header: {identity: carol, header: Authorization, value: "Bearer {carol_token}"}
+
+  # 2. Give each user private objects that carry a fresh canary.
+  - name: alice-note
+    as: alice
+    method: POST
+    path: /api/notes
+    body: {text: "Seeded note {canary}"}
+    canary: true
+    visible_to: [dave]        # the org admin may see it; nobody else should
+    expect_status: 201
+    save: {alice_note: id}
+  - name: carol-note
+    as: carol
+    method: POST
+    path: /api/notes
+    body: {text: "Seeded note {canary}"}
+    canary: true
+    expect_status: 201
+    save: {carol_note: id}
+  - name: alice-archived-project
+    as: alice
+    method: POST
+    path: /api/projects
+    body: {name: "Old plan {canary}", archived: true}
+    canary: true
+    expect_status: 201
+    save: {alice_archived_project: id}
