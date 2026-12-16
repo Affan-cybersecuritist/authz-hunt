@@ -1,4 +1,4 @@
-# Target config for the bundled demo API (testbed/notes_api.py).
+# Target config for the bundled demo API (authzhunt/testbed.py).
 # Copy this file for each real app you test and change the values.
 name: notes-api demo
 base_url: http://127.0.0.1:8765

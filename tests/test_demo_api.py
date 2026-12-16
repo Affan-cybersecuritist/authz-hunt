@@ -13,7 +13,7 @@ from authzhunt.engine import Runner
 from authzhunt.oracle import CANDIDATES, Verdict
 from authzhunt.requests_file import load_requests
 
-EX = Path(__file__).resolve().parents[1] / "examples"
+EX = Path(__file__).resolve().parents[1] / "authzhunt" / "examples"
 
 EXPECTED_VULNERABLE = {
     ("read-note", "bob"): Verdict.LEAK,

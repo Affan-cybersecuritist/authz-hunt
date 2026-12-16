@@ -1,6 +1,6 @@
 # Seeding recipe for the demo API. Copy and adapt one per real app.
 # Run:  set the four *_PASSWORD variables, then
-#   python -m authzhunt seed --config examples/notes-api.base.yaml --recipe examples/notes-api.recipe.yaml
+#   python -m authzhunt seed --config authzhunt/examples/notes-api.base.yaml --recipe authzhunt/examples/notes-api.recipe.yaml
 # For the demo the passwords are alice-pass, bob-pass, dave-pass, carol-pass.
 steps:
   # 1. Log each test user in and store their token.

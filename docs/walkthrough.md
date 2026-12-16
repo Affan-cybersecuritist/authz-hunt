@@ -27,7 +27,7 @@ Docker isn't needed for this walkthrough. You'll want it for real apps, most of 
 ## Part 2: start the practice app (5 minutes)
 
 ```powershell
-uvicorn testbed.notes_api:app --port 8765
+uvicorn authzhunt.testbed:app --port 8765
 ```
 Leave that window open. The app now runs at `http://127.0.0.1:8765`. It has four users. Each one "logs in" by sending a header:
 
@@ -94,29 +94,29 @@ Do each one in Repeater. For each, write one line in a notes file: what you sent
 ### Now see the fixed version
 Stop the app (Ctrl+C) and restart it in hardened mode:
 ```powershell
-$env:HARDENED="1"; uvicorn testbed.notes_api:app --port 8765
+$env:HARDENED="1"; uvicorn authzhunt.testbed:app --port 8765
 ```
-Repeat bugs 1 to 5. Each now returns 403 or 404. Look at the code in `testbed/notes_api.py` for `can_see_note` and the `if hardened` lines: that's what a fix looks like. Run `Remove-Item Env:HARDENED` and restart without it when done.
+Repeat bugs 1 to 5. Each now returns 403 or 404. Look at the code in `authzhunt/testbed.py` for `can_see_note` and the `if hardened` lines: that's what a fix looks like. Run `Remove-Item Env:HARDENED` and restart without it when done.
 
 ## Part 5: let the tool do the boring part (20 minutes)
 
 With the vulnerable app running, in a second PowerShell window (activate `.venv` again):
 ```powershell
-python -m authzhunt run --config examples/notes-api.config.yaml --requests examples/notes-api.requests.yaml --out out
+python -m authzhunt run --config authzhunt/examples/notes-api.config.yaml --requests authzhunt/examples/notes-api.requests.yaml --out out
 ```
 Open `out/report.md`. The matrix shows every request (rows) sent as every user (columns). Find your five bugs in it: `LEAK` means another user's marker came back; `ACTION` means the change really happened. Each lead has a curl line so you can redo it by hand.
 
-Read `examples/notes-api.requests.yaml` next to the report. Each request is something a user legitimately did; the tool replays it as everyone else. On real apps you'll build this file from what you record in Burp (Part 7).
+Read `authzhunt/examples/notes-api.requests.yaml` next to the report. Each request is something a user legitimately did; the tool replays it as everyone else. On real apps you'll build this file from what you record in Burp (Part 7).
 
 ### Let the tool make the attacks (10 minutes)
-You only need to record what one user does. `examples/notes-api.mutations.yaml` shows three ways the tool turns one recording into attacks:
+You only need to record what one user does. `authzhunt/examples/notes-api.mutations.yaml` shows three ways the tool turns one recording into attacks:
 - **id_swap:** points Alice's request at Carol's note, so one recording tests everyone's objects.
 - **rebind:** Alice creates a note but adds `owner: carol`. Did it land in Carol's account?
 - **mass_assign:** Alice updates her profile but adds `role: admin`. Did she become an admin?
 - **harvest:** Carol first collects note IDs from a list that shouldn't show them, then uses them (a "chained" bug).
 
 ```powershell
-python -m authzhunt run --config examples/notes-api.config.yaml --requests examples/notes-api.mutations.yaml --out out/m
+python -m authzhunt run --config authzhunt/examples/notes-api.config.yaml --requests authzhunt/examples/notes-api.mutations.yaml --out out/m
 ```
 Open `out/m/report.md`: 7 leads. Restart in hardened mode and run it again: none, and the chained row says the chain is closed.
 
@@ -126,7 +126,7 @@ Some apps send everything to one address, `/graphql`, and say what they want ins
 - A GraphQL app often says no with status **200** and an `errors` list. The tool counts that as denied, so a 200 doesn't fool it.
 
 ```powershell
-python -m authzhunt run --config examples/notes-api.config.yaml --requests examples/notes-api.graphql.yaml --out out/g
+python -m authzhunt run --config authzhunt/examples/notes-api.config.yaml --requests authzhunt/examples/notes-api.graphql.yaml --out out/g
 ```
 Open `out/g/report.md`: 4 leads (Bob and Carol read and delete Alice's note). In hardened mode every refusal shows as `denied 200`. When you import a HAR from a GraphQL app, the tool spots GraphQL bodies and names each request after its operation, like `alice-3-Note`.
 
@@ -140,11 +140,11 @@ Autorize is a Burp extension that does the same replay while you browse.
 5. Compare with `out/report.md`. Note anything one finds and the other misses. Part 7b shows how to record that comparison.
 
 ## Part 7: what changes on real apps
-- **Logging in and markers, the easy way:** write a seeding recipe for the app (copy `examples/notes-api.recipe.yaml`). It logs each test user in through the app's own login API, creates private objects with fresh markers, saves their IDs, and writes a ready config. Try it on the demo first:
+- **Logging in and markers, the easy way:** write a seeding recipe for the app (copy `authzhunt/examples/notes-api.recipe.yaml`). It logs each test user in through the app's own login API, creates private objects with fresh markers, saves their IDs, and writes a ready config. Try it on the demo first:
   ```powershell
   $env:ALICE_PASSWORD="alice-pass"; $env:BOB_PASSWORD="bob-pass"; $env:DAVE_PASSWORD="dave-pass"; $env:CAROL_PASSWORD="carol-pass"
-  python -m authzhunt seed --config examples/notes-api.base.yaml --recipe examples/notes-api.recipe.yaml
-  python -m authzhunt run --config out/seeded.config.yaml --requests examples/notes-api.seeded-requests.yaml --out out/seeded
+  python -m authzhunt seed --config authzhunt/examples/notes-api.base.yaml --recipe authzhunt/examples/notes-api.recipe.yaml
+  python -m authzhunt run --config out/seeded.config.yaml --requests authzhunt/examples/notes-api.seeded-requests.yaml --out out/seeded
   ```
   Passwords stay in environment variables, never in the recipe. The seeded config holds live tokens, so it lives in `out/`, which git ignores.
 - **Logging in by hand (if an app's login is awkward):** log in as each test user in Burp's browser and copy their `Cookie` or `Authorization` header into the config. Give their private items titles like `CANARY-bob-invoice-8f2c`.

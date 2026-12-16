@@ -7,6 +7,7 @@ contains a string that only Alice's note holds, Bob saw Alice's note.
 """
 from __future__ import annotations
 
+import ipaddress
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -65,6 +66,24 @@ class TargetConfig:
         return [c for c in self.canaries if not c.may_be_seen_by(identity)]
 
 
+LOCAL_SUFFIXES = (".localhost", ".local", ".internal", ".test", ".lan", ".home.arpa")
+
+
+def is_local_name(host: str) -> bool:
+    """True for names that can only mean a machine on your own network: a
+    single-label name (docker compose service), a reserved local suffix, or a
+    loopback/private IP address. Public sites can never pass this."""
+    host = host.strip().lower().strip("[]")
+    if not host:
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_loopback or ip.is_private or ip.is_link_local
+    except ValueError:
+        pass
+    return "." not in host or host.endswith(LOCAL_SUFFIXES)
+
+
 def check_host_allowed(url: str, allowed_hosts: set[str]) -> None:
     host = (urlsplit(url).hostname or "").lower()
     if host not in {h.lower() for h in allowed_hosts}:
@@ -75,8 +94,17 @@ def check_host_allowed(url: str, allowed_hosts: set[str]) -> None:
         )
 
 
-def load_config(path: str | Path) -> TargetConfig:
-    data = yaml.safe_load(Path(path).read_text()) or {}
+def load_config(path: str | Path, overrides: dict | None = None) -> TargetConfig:
+    """Load a config file. `overrides` can replace base_url and add allowed_hosts
+    (the host guard still applies to the result)."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise ConfigError(f"{path} should be a YAML mapping")
+    overrides = overrides or {}
+    if overrides.get("base_url"):
+        data["base_url"] = overrides["base_url"]
+    if overrides.get("allowed_hosts"):
+        data["allowed_hosts"] = list(data.get("allowed_hosts") or []) + list(overrides["allowed_hosts"])
     return parse_config(data)
 
 
@@ -86,7 +114,12 @@ def parse_config(data: dict) -> TargetConfig:
     except KeyError as e:
         raise ConfigError("config needs base_url") from e
 
-    allowed = set(DEFAULT_ALLOWED_HOSTS) | set(data.get("allowed_hosts", []))
+    extra = {str(h).lower() for h in data.get("allowed_hosts") or []}
+    public = sorted(h for h in extra if not is_local_name(h))
+    if public:
+        raise ConfigError(f"allowed_hosts may only name local machines (a docker service name, *.local, "
+                          f"*.internal, *.test, or a private IP); refusing {public}")
+    allowed = set(DEFAULT_ALLOWED_HOSTS) | extra
     check_host_allowed(base_url, allowed)
 
     identities: dict[str, Identity] = {ANONYMOUS: Identity(name=ANONYMOUS)}

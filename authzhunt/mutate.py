@@ -1,4 +1,4 @@
-"""Module 4: generate attack variants from one recorded request.
+"""Generate attack variants from one recorded request.
 
 You record what one user did; these turn it into attacks the tool runs for you.
 Each mutation is written under a request's `mutations:` list in the requests file.
@@ -39,6 +39,10 @@ def _swap(text: str | None, old: str, new: str) -> str | None:
     return text.replace("{" + old + "}", "{" + new + "}") if text else text
 
 
+def _swap_path(path: str, old: str, new: str) -> str:
+    return path.replace("{" + old + "}", "{" + new + "}")
+
+
 def _json_body(req: ReplayRequest, kind: str) -> dict:
     try:
         body = json.loads(req.body or "{}")
@@ -66,12 +70,12 @@ def variants(req: ReplayRequest, specs: list[dict], identities: set[str]) -> lis
             if "{" + old + "}" not in (req.path + (req.body or "")):
                 raise ConfigError(f"request '{req.id}': id_swap 'from' variable {{{old}}} isn't in its path or body")
 
-            def sw(c: Check) -> Check:
-                return replace(c, path=_swap(c.path, old, new))
+            def sw(c: Check, old: str = old, new: str = new) -> Check:
+                return replace(c, path=_swap_path(c.path, old, new))
 
             out.append(replace(
                 req, id=f"{req.id}~swap-{new}", owner=owner, parent=req.id,
-                path=_swap(req.path, old, new), body=_swap(req.body, old, new),
+                path=_swap_path(req.path, old, new), body=_swap(req.body, old, new),
                 allowed=set(arg.get("allowed") or []),
                 verify=sw(req.verify) if req.verify else None, reset=[sw(c) for c in req.reset],
                 note=f"generated from {req.id}: {{{old}}} swapped for {{{new}}}",

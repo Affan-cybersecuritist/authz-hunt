@@ -1,4 +1,4 @@
-"""Module 3: seed test data through the app's own API and write a ready config.
+"""Seed test data through the app's own API and write a ready config.
 
 A recipe is a list of steps. Each step is one HTTP request, sent as one
 identity, against an app running on your own machine. A step can:
@@ -23,6 +23,7 @@ import re
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import httpx
 import yaml
@@ -154,7 +155,7 @@ def seed(config_data: dict, recipe_data: dict, client: httpx.Client | None = Non
                             (out["identities"][st.as_identity].get("headers") or {}).items()})
         headers.update({k: str(v) for k, v in fill(st.headers, step_vars, st.name).items()})
         body = fill(st.body, step_vars, st.name)
-        kwargs = {}
+        kwargs: dict[str, Any] = {}
         if isinstance(body, (dict, list)):
             kwargs["json"] = body
         elif body is not None:
@@ -189,7 +190,7 @@ def seed(config_data: dict, recipe_data: dict, client: httpx.Client | None = Non
         if canary:
             if canary not in resp.text:
                 log(f"  note: step '{st.name}' response doesn't echo its canary; check the object really holds it")
-            entry = {"value": canary, "owner": st.owner}
+            entry: dict[str, Any] = {"value": canary, "owner": st.owner}
             if st.visible_to:
                 entry["visible_to"] = st.visible_to
             out["canaries"].append(entry)

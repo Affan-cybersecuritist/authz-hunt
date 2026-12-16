@@ -1,8 +1,8 @@
 # Threat model: notes-api demo (example)
 
-A filled-in example of `templates/threat-model.md`, for the practice app in `testbed/`. Real apps' threat models are yours to write.
+A filled-in example of `templates/threat-model.md`, for the practice app in `authzhunt/testbed.py`. Real apps' threat models are yours to write.
 
-Tested on: `testbed/notes_api.py`, run with uvicorn on localhost:8765.
+Tested on: `authzhunt/testbed.py`, run with uvicorn on localhost:8765.
 
 ## 1. What the app is
 A tiny notes and projects API. Users belong to one organisation and keep private notes; an org admin can see the org's notes.

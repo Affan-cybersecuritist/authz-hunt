@@ -1,5 +1,5 @@
 # Requests that use the IDs the recipe saved. Run after `authzhunt seed`:
-#   python -m authzhunt run --config out/seeded.config.yaml --requests examples/notes-api.seeded-requests.yaml
+#   python -m authzhunt run --config out/seeded.config.yaml --requests authzhunt/examples/notes-api.seeded-requests.yaml
 requests:
   - id: read-seeded-note
     owner: alice

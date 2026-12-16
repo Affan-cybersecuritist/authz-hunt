@@ -40,12 +40,12 @@ pip install -e ".[test]"
 pytest -q                                   # 70 tests, incl. a demo API with known bugs
 
 # try it on the bundled demo API
-uvicorn testbed.notes_api:app --port 8765 &
-python -m authzhunt run --config examples/notes-api.config.yaml \
-                        --requests examples/notes-api.requests.yaml --out out/
+uvicorn authzhunt.testbed:app --port 8765 &
+python -m authzhunt run --config authzhunt/examples/notes-api.config.yaml \
+                        --requests authzhunt/examples/notes-api.requests.yaml --out out/
 # log test users in and create marked data through the app's own API
-python -m authzhunt seed --config examples/notes-api.base.yaml \
-                         --recipe examples/notes-api.recipe.yaml   # writes out/seeded.config.yaml
+python -m authzhunt seed --config authzhunt/examples/notes-api.base.yaml \
+                         --recipe authzhunt/examples/notes-api.recipe.yaml   # writes out/seeded.config.yaml
 # merge authzhunt, Autorize and hand-testing results into one coverage table
 python -m authzhunt coverage --app notes-demo --authzhunt out/results.json \
                              --autorize AutorizeReport.csv --manual my-results.csv
@@ -67,7 +67,7 @@ Burp Autorize, AuthMatrix, Praetorian Hadrian, EvoMaster's access-policy oracles
 ```
 authzhunt/     the harness (config, requests, attack generation, replay engine, oracle, seeding, reports, coverage, CLI)
 testbed/       demo API with known bugs, used by the tests
-examples/      config and requests for the demo API
+authzhunt/examples/      config and requests for the demo API
 templates/     threat model, finding report, disclosure log and coverage templates
 docs/          beginner walkthrough and a filled-in threat model example
 tests/         unit and end-to-end tests

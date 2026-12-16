@@ -1,5 +1,5 @@
-# Module 4: attacks the tool generates from a few recorded requests.
-#   python -m authzhunt run --config examples/notes-api.config.yaml --requests examples/notes-api.mutations.yaml
+# Attacks the tool generates from a few recorded requests.
+#   python -m authzhunt run --config authzhunt/examples/notes-api.config.yaml --requests authzhunt/examples/notes-api.mutations.yaml
 requests:
   # Recorded as alice. id_swap makes a copy that points at carol's note
   # (another org), which everyone else then tries.

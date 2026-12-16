@@ -180,7 +180,7 @@ def _result(row: dict) -> str:
 
 def _match(template: str, endpoint: str) -> bool:
     t, e = template.split("/"), endpoint.split("/")
-    return len(t) == len(e) and template != endpoint and all(a == b or a == "{id}" for a, b in zip(t, e))
+    return len(t) == len(e) and template != endpoint and all(a == b or a == "{id}" for a, b in zip(t, e, strict=True))
 
 
 def align(sources: list[dict], known: set[str]) -> list[dict]:
@@ -219,17 +219,17 @@ def merge(table: list[dict], app: str, version: str, *, authzhunt: dict | None =
         if name not in COLUMNS or name in {"app", "version", "endpoint", "method", "family", "tested_by_hand",
                                            "result", "notes"}:
             raise ConfigError(f"unknown tool column '{name}'; use one of autorize, hadrian, zap, authzhunt")
-    rows: "OrderedDict[tuple, dict]" = OrderedDict((tuple(r[k] for k in KEY), r) for r in table)
+    rows: OrderedDict[tuple, dict] = OrderedDict((tuple(r[k] for k in KEY), r) for r in table)
     names = list(tools)
     aligned = align([tools[n] for n in names] + [manual or {}],
                     {r["endpoint"] for r in table if r["app"] == app and r["version"] == version})
-    tools = dict(zip(names, aligned[:-1]))
+    tools = dict(zip(names, aligned[:-1], strict=True))
     manual = aligned[-1]
 
     def row_for(method: str, endpoint: str, family: str) -> dict:
         k = (app, version, method, endpoint)
         if k not in rows:
-            rows[k] = {c: "" for c in COLUMNS} | {"app": app, "version": version, "method": method,
+            rows[k] = dict.fromkeys(COLUMNS, "") | {"app": app, "version": version, "method": method,
                                                      "endpoint": endpoint, "family": "unlabelled"}
         r = rows[k]
         if family and family != "unlabelled" and r["family"] in ("", "unlabelled"):
@@ -279,7 +279,7 @@ def summary(rows: list[dict]) -> str:
         head = ["Family", "Endpoints", "Tested by hand", "Confirmed bugs"] + [f"{t}: caught" for t in used]
         lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
         fams = sorted({r["family"] or "unlabelled" for r in app_rows})
-        for fam in fams + ["**all**"]:
+        for fam in [*fams, "**all**"]:
             rs = app_rows if fam == "**all**" else [r for r in app_rows if (r["family"] or "unlabelled") == fam]
             bugs = [r for r in rs if r["result"] == "confirmed bug"]
             hand = [r for r in rs if r["tested_by_hand"] in ("vulnerable", "not vulnerable")]

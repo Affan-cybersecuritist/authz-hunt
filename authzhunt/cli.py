@@ -1,42 +1,81 @@
-"""Command line: `python -m authzhunt run|seed|import-har ...`."""
+"""Command line: `authzhunt run|demo|report|seed|import-har|import-openapi|coverage`.
+
+Exit codes for `run` (so it can gate a CI pipeline):
+  0  nothing at or above the --fail-on level
+  1  bad config or input
+  2  candidate findings (or, with --fail-on review, results to check by hand)
+"""
 from __future__ import annotations
 
 import argparse
 import sys
+import webbrowser
+from pathlib import Path
 
 import yaml
 
-from .coverage import build as build_coverage
+from . import __version__
 from .config import DEFAULT_AUTH_HEADERS, ConfigError, load_config
-from .engine import Runner
-from .oracle import CANDIDATES
-from .report import write_reports
+from .coverage import build as build_coverage
+from .engine import Result, Runner
+from .openapi import load_spec, openapi_to_requests, render
+from .oracle import CANDIDATES, REVIEW
+from .report import load_results, write_reports
 from .requests_file import har_to_requests, load_requests
 from .seed import seed_files
 
 
-def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="authzhunt", description="Replay requests as other users to find "
-                                "broken object- and function-level authorization in apps you run locally.")
-    sub = p.add_subparsers(dest="cmd", required=True)
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="authzhunt",
+        description="Replay requests as other users to find broken object- and function-level "
+                    "authorization (OWASP API1/API3/API5) in apps you run locally.")
+    p.add_argument("--version", action="version", version=f"authzhunt {__version__}")
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
-    run = sub.add_parser("run", help="replay requests and write a report")
-    run.add_argument("--config", required=True)
-    run.add_argument("--requests", required=True)
-    run.add_argument("--out", default="out")
+    run = sub.add_parser("run", help="replay requests as every identity and write reports")
+    run.add_argument("--config", required=True, help="target config: base_url, identities, canaries")
+    run.add_argument("--requests", required=True, action="append",
+                     help="requests file (repeat to combine several)")
+    run.add_argument("--out", default="out", help="folder for report.html, report.md, results.json, "
+                                                  "results.sarif")
+    run.add_argument("--base-url", help="override base_url from the config (must still be a local host)")
+    run.add_argument("--allow-host", action="append", default=[], metavar="HOST",
+                     help="extra local host name, e.g. a docker compose service; never a public site")
+    run.add_argument("--fail-on", choices=["candidates", "review", "never"], default="candidates",
+                     help="when to exit with code 2 (default: candidates)")
+    run.add_argument("--open", action="store_true", help="open report.html when done")
+
+    demo = sub.add_parser("demo", help="start the bundled vulnerable API and scan it (needs the demo extra)")
+    demo.add_argument("--hardened", action="store_true", help="scan the fixed version; expect 0 findings")
+    demo.add_argument("--out", default="out/demo")
+    demo.add_argument("--open", action="store_true", help="open report.html when done")
+
+    rep = sub.add_parser("report", help="rebuild report.html, report.md and results.sarif from results.json")
+    rep.add_argument("results", help="results.json from an earlier run")
+    rep.add_argument("--name", default="target", help="target name for the report title")
+    rep.add_argument("--requests", help="requests file, so SARIF results point at the right lines")
+    rep.add_argument("--out", help="output folder (default: next to results.json)")
 
     sd = sub.add_parser("seed", help="create test users' data through the app's API and write a ready config")
     sd.add_argument("--config", required=True, help="base config: base_url and identities")
     sd.add_argument("--recipe", required=True, help="YAML list of seeding steps")
     sd.add_argument("--out", default="out/seeded.config.yaml", help="where to write the filled-in config")
 
-    har = sub.add_parser("import-har", help="turn a HAR export into a requests file to edit")
+    har = sub.add_parser("import-har", help="turn a HAR export (browser or Burp) into a requests file")
     har.add_argument("har")
     har.add_argument("--owner", required=True, help="identity that made these requests")
     har.add_argument("--host", required=True, help="host:port to keep, e.g. localhost:3000")
+    har.add_argument("--out", help="write here instead of printing")
+
+    oa = sub.add_parser("import-openapi", help="turn an OpenAPI 3 / Swagger 2 spec into a draft requests file")
+    oa.add_argument("spec", help="openapi.json or .yaml (e.g. saved from /openapi.json or /api/schema/)")
+    oa.add_argument("--owner", required=True, help="identity whose objects the requests use")
+    oa.add_argument("--skip", help="regex of paths to leave out, e.g. 'login|logout|health'")
+    oa.add_argument("--out", help="write here instead of printing")
 
     cov = sub.add_parser("coverage", help="merge results from authzhunt, hand testing and other tools into a "
-                         "coverage table")
+                                          "coverage table")
     cov.add_argument("--app", required=True, help="app name, e.g. myapp")
     cov.add_argument("--version", default="", help="app version you tested, e.g. 0.9.2")
     cov.add_argument("--authzhunt", help="results.json from authzhunt run")
@@ -46,8 +85,27 @@ def main(argv: list[str] | None = None) -> int:
                      help="another tool's results as method,endpoint,result CSV, e.g. hadrian=hadrian.csv")
     cov.add_argument("--out", default="results/private",
                      help="git ignores results/private; copy a table out only once its bugs are fixed")
+    return p
 
-    args = p.parse_args(argv)
+
+def _summary(results: list[Result], n_requests: int, out: Path) -> tuple[int, int]:
+    cand = sum(r.verdict in CANDIDATES for r in results)
+    review = sum(r.verdict in REVIEW for r in results)
+    print(f"{n_requests} requests replayed. {cand} candidate findings, {review} to check by hand.")
+    print(f"Report: {out / 'report.html'}  (also report.md, results.json, results.sarif)")
+    return cand, review
+
+
+def _emit(text: str, out: str | None) -> None:
+    if out:
+        Path(out).write_text(text, encoding="utf-8")
+        print(f"Wrote {out}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
     try:
         if args.cmd == "coverage":
             tools = {}
@@ -62,19 +120,58 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.cmd == "import-har":
             data = har_to_requests(args.har, args.owner, args.host, set(DEFAULT_AUTH_HEADERS))
-            yaml.safe_dump(data, sys.stdout, sort_keys=False, allow_unicode=True)
+            _emit(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), args.out)
+            return 0
+        if args.cmd == "import-openapi":
+            data, variables = openapi_to_requests(load_spec(args.spec), args.owner, args.skip)
+            _emit(render(data, variables, Path(args.spec).name), args.out)
             return 0
         if args.cmd == "seed":
             path = seed_files(args.config, args.recipe, args.out)
             print(f"Seeded. Config with tokens, canaries and IDs: {path} (don't commit it)")
             return 0
-        cfg = load_config(args.config)
-        reqs = load_requests(args.requests, set(cfg.identities))
+        if args.cmd == "report":
+            results = load_results(args.results)
+            out = Path(args.out) if args.out else Path(args.results).parent
+            write_reports(results, args.name, out, args.requests)
+            print(f"Report: {out / 'report.html'}")
+            return 0
+        if args.cmd == "demo":
+            from .demo import run_demo
+
+            results, name, paths = run_demo(args.hardened)
+            out = Path(args.out)
+            write_reports(results, name, out, paths[0])
+            _summary(results, len({r.request_id for r in results}), out)
+            if args.open:
+                webbrowser.open((out / "report.html").resolve().as_uri())
+            return 0
+
+        overrides: dict = {}
+        if args.base_url:
+            overrides["base_url"] = args.base_url
+        if args.allow_host:
+            overrides["allowed_hosts"] = args.allow_host
+        cfg = load_config(args.config, overrides)
+        reqs = [r for path in args.requests for r in load_requests(path, set(cfg.identities))]
+        ids = [r.id for r in reqs]
+        if len(ids) != len(set(ids)):
+            dupes = sorted({i for i in ids if ids.count(i) > 1})
+            raise ConfigError(f"request ids repeat across files: {dupes}")
         results = Runner(cfg).run(reqs)
-        j, m = write_reports(results, cfg.name, args.out)
-        n = sum(r.verdict in CANDIDATES for r in results)
-        print(f"{len(reqs)} requests replayed. {n} candidate findings. Report: {m}  Data: {j}")
-        return 2 if n else 0
+        out = Path(args.out)
+        write_reports(results, cfg.name, out, args.requests[0])
+        cand, review = _summary(results, len(reqs), out)
+        if args.open:
+            webbrowser.open((out / "report.html").resolve().as_uri())
+        if args.fail_on == "candidates" and cand:
+            return 2
+        if args.fail_on == "review" and (cand or review):
+            return 2
+        return 0
     except ConfigError as e:
         print(f"config problem: {e}", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"can't read or write a file: {e}", file=sys.stderr)
         return 1

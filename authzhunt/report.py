@@ -7,8 +7,10 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .engine import Result
+from .html_report import to_html
 from .oracle import CANDIDATES, REVIEW, Verdict
 from .requests_file import FAMILIES
+from .sarif import to_sarif
 
 SHORT = {
     Verdict.LEAK: "LEAK",
@@ -36,7 +38,7 @@ def to_json(results: list[Result]) -> str:
 
 def to_markdown(results: list[Result], target: str) -> str:
     identities = list(OrderedDict.fromkeys(r.identity for r in results))
-    by_req: "OrderedDict[str, dict[str, Result]]" = OrderedDict()
+    by_req: OrderedDict[str, dict[str, Result]] = OrderedDict()
     for r in results:
         by_req.setdefault(r.request_id, {})[r.identity] = r
 
@@ -60,7 +62,8 @@ def to_markdown(results: list[Result], target: str) -> str:
 
     lines += ["", "Key: LEAK = response holds another user's canary; ACTION = verify check shows the change "
               "happened; 2xx? = state change accepted, not verified; 2xx = read allowed without a foreign "
-              "canary; BASELINE? = the owner's own request failed; VERIFY? = verify check holds before the attack; · = not tried for this request.",
+              "canary; BASELINE? = the owner's own request failed; VERIFY? = verify check holds before the attack; "
+              "· = not tried for this request.",
               ""]
 
     lines += ["## Candidate findings", ""]
@@ -86,10 +89,26 @@ def to_markdown(results: list[Result], target: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_reports(results: list[Result], target: str, out_dir: str | Path) -> tuple[Path, Path]:
+def load_results(path: str | Path) -> list[Result]:
+    """Read results.json back, e.g. to rebuild the HTML report or SARIF."""
+    rows = json.loads(Path(path).read_text())
+    out = []
+    for row in rows:
+        row = dict(row)
+        row["verdict"] = Verdict(row["verdict"])
+        out.append(Result(**row))
+    return out
+
+
+def write_reports(results: list[Result], target: str, out_dir: str | Path,
+                  requests_path: str | Path | None = None) -> tuple[Path, Path]:
+    """Write results.json, report.md, report.html and results.sarif.
+    Returns (results.json, report.md) for scripts that read them."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     j, m = out / "results.json", out / "report.md"
-    j.write_text(to_json(results))
-    m.write_text(to_markdown(results, target))
+    j.write_text(to_json(results), encoding="utf-8")
+    m.write_text(to_markdown(results, target), encoding="utf-8")
+    (out / "report.html").write_text(to_html(results, target), encoding="utf-8")
+    (out / "results.sarif").write_text(to_sarif(results, requests_path), encoding="utf-8")
     return j, m

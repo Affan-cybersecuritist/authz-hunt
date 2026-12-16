@@ -91,9 +91,7 @@ class Runner:
         text = r.text
         if any(s not in text for s in chk.expect_contains):
             return False
-        if any(s in text for s in chk.expect_absent):
-            return False
-        return True
+        return not any(s in text for s in chk.expect_absent)
 
     def _harvest(self, req: ReplayRequest) -> str | None:
         """Run the request's harvest steps. Returns a problem description, or None."""

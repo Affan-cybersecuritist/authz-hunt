@@ -1,7 +1,7 @@
-# Module 5: GraphQL requests. Queries count as reads even though they're POSTs;
+# GraphQL requests. Queries count as reads even though they're POSTs;
 # mutations count as state changes. Refusals that come back as HTTP 200 with
 # `errors` and no data count as denied.
-#   python -m authzhunt run --config examples/notes-api.config.yaml --requests examples/notes-api.graphql.yaml
+#   python -m authzhunt run --config authzhunt/examples/notes-api.config.yaml --requests authzhunt/examples/notes-api.graphql.yaml
 requests:
   - id: gql-my-notes
     owner: alice

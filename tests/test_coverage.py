@@ -1,4 +1,4 @@
-"""Module 6: coverage table builder."""
+"""Coverage table builder."""
 import csv
 from pathlib import Path
 
@@ -8,13 +8,21 @@ import yaml
 
 from authzhunt.cli import main
 from authzhunt.config import ConfigError, parse_config
-from authzhunt.coverage import (align, from_autorize, from_manual, from_tool_csv, load_table, merge,
-                                normalise_endpoint, summary)
+from authzhunt.coverage import (
+    align,
+    from_autorize,
+    from_manual,
+    from_tool_csv,
+    load_table,
+    merge,
+    normalise_endpoint,
+    summary,
+)
 from authzhunt.engine import Runner
 from authzhunt.report import write_reports
 from authzhunt.requests_file import load_requests
 
-EX = Path(__file__).resolve().parents[1] / "examples"
+EX = Path(__file__).resolve().parents[1] / "authzhunt" / "examples"
 
 AUTORIZE_CSV = """ID,Method,URL,Original Length,Unauth Length,Unauth Status,bob Length,"bob Status"
 1,GET,"http://localhost:8765/api/notes/1",120,40,"Enforced!",120,"Bypassed!"

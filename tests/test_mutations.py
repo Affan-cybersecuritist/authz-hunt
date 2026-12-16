@@ -1,4 +1,4 @@
-"""Module 4: generated attacks (id_swap, rebind, mass_assign) and harvested chains."""
+"""Generated attacks (id_swap, rebind, mass_assign) and harvested chains."""
 from pathlib import Path
 
 import httpx
@@ -11,7 +11,7 @@ from authzhunt.oracle import CANDIDATES, Verdict
 from authzhunt.report import write_reports
 from authzhunt.requests_file import load_requests, parse_requests
 
-EX = Path(__file__).resolve().parents[1] / "examples"
+EX = Path(__file__).resolve().parents[1] / "authzhunt" / "examples"
 IDS = {"anonymous", "alice", "bob", "dave", "carol"}
 
 EXPECTED_VULNERABLE = {

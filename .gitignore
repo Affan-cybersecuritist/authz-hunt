@@ -8,3 +8,10 @@ targets/*/secrets.yaml
 captures/
 findings/private/
 results/private/
+.coverage
+coverage.xml
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+.venv/

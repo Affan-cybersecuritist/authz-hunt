@@ -1,4 +1,4 @@
-"""Module 5: GraphQL requests (queries are reads, mutations are actions, 200+errors is a refusal)."""
+"""GraphQL requests (queries are reads, mutations are actions, 200+errors is a refusal)."""
 import json
 from pathlib import Path
 
@@ -9,10 +9,16 @@ import yaml
 from authzhunt.config import ConfigError, parse_config
 from authzhunt.engine import Runner, graphql_denied
 from authzhunt.oracle import CANDIDATES, Verdict
-from authzhunt.requests_file import (graphql_body, graphql_kind, har_to_requests, load_requests,
-                                     parse_requests, substitute)
+from authzhunt.requests_file import (
+    graphql_body,
+    graphql_kind,
+    har_to_requests,
+    load_requests,
+    parse_requests,
+    substitute,
+)
 
-EX = Path(__file__).resolve().parents[1] / "examples"
+EX = Path(__file__).resolve().parents[1] / "authzhunt" / "examples"
 IDS = {"anonymous", "alice", "bob", "dave", "carol"}
 
 EXPECTED_VULNERABLE = {

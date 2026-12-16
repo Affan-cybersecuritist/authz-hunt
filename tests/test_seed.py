@@ -1,4 +1,4 @@
-"""Module 3: seeding test data through the app's API, then hunting with it."""
+"""Seeding test data through the app's API, then hunting with it."""
 from pathlib import Path
 
 import httpx
@@ -12,7 +12,7 @@ from authzhunt.oracle import CANDIDATES, Verdict
 from authzhunt.requests_file import load_requests
 from authzhunt.seed import SeedError, dig, fill, parse_recipe, seed
 
-EX = Path(__file__).resolve().parents[1] / "examples"
+EX = Path(__file__).resolve().parents[1] / "authzhunt" / "examples"
 IDS = {"anonymous", "alice", "bob", "dave", "carol"}
 
 
@@ -102,7 +102,7 @@ def test_seed_then_hunt_on_hardened_finds_nothing(hardened_url, passwords):
 
 def test_wrong_password_names_the_step(vulnerable_url, monkeypatch, passwords):
     monkeypatch.setenv("BOB_PASSWORD", "wrong")
-    with pytest.raises(SeedError, match="login-bob.*401"):
+    with pytest.raises(SeedError, match=r"login-bob.*401"):
         seed(_base(vulnerable_url), _recipe(), log=lambda *_: None)
     _reset(vulnerable_url)
 
