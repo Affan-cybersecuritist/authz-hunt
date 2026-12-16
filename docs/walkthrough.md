@@ -104,7 +104,7 @@ With the vulnerable app running, in a second PowerShell window (activate `.venv`
 ```powershell
 python -m authzhunt run --config authzhunt/examples/notes-api.config.yaml --requests authzhunt/examples/notes-api.requests.yaml --out out
 ```
-Open `out/report.md`. The matrix shows every request (rows) sent as every user (columns). Find your five bugs in it: `LEAK` means another user's marker came back; `ACTION` means the change really happened. Each lead has a curl line so you can redo it by hand.
+Open `out/report.html` in a browser (`report.md` has the same content). The matrix shows every request (rows) sent as every user (columns). Find your five bugs in it: `LEAK` means another user's marker came back; `ACTION` means the change really happened. Each lead has a curl line so you can redo it by hand.
 
 Read `authzhunt/examples/notes-api.requests.yaml` next to the report. Each request is something a user legitimately did; the tool replays it as everyone else. On real apps you'll build this file from what you record in Burp (Part 7).
 

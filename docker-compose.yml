@@ -1,0 +1,28 @@
+# Scan the bundled vulnerable API from a second container:
+#   docker compose up --build --abort-on-container-exit scan
+# The report lands in ./out/compose/report.html. Point base_url at your own
+# app's compose service to scan it instead (only local services are allowed).
+services:
+  demo-api:
+    build: .
+    entrypoint: ["python", "-m", "uvicorn", "authzhunt.testbed:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs')"]
+      interval: 2s
+      retries: 15
+
+  scan:
+    build: .
+    depends_on:
+      demo-api:
+        condition: service_healthy
+    volumes:
+      - ./out:/work/out
+    command:
+      - run
+      - --config=/usr/local/lib/python3.12/site-packages/authzhunt/examples/notes-api.config.yaml
+      - --requests=/usr/local/lib/python3.12/site-packages/authzhunt/examples/notes-api.requests.yaml
+      - --base-url=http://demo-api:8000
+      - --allow-host=demo-api
+      - --out=out/compose
+      - --fail-on=never
