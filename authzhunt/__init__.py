@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Mohamed Affan
 """authzhunt: replay-and-diff harness for authorization testing of locally run apps."""
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 __author__ = "Mohamed Affan"
 __url__ = "https://github.com/Affan-cybersecuritist/authz-hunt"
 

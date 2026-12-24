@@ -2,6 +2,16 @@
 
 All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [0.4.1] - 2026-12-24
+
+### Fixed
+- `run` checks that the app is reachable first and says so plainly, instead of a traceback.
+- A broken YAML file gives the line and column, not a traceback.
+- A verify check or reset step that can't reach the app marks that result `ERROR` instead of stopping the run.
+
+### Added
+- Warnings when an owner's own request fails or a test user gets `401` on every request, since an expired session would make bugs look denied.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added

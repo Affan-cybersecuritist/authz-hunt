@@ -251,7 +251,7 @@ bench/                the VAmPI benchmark: config, requests, policy, ground trut
 
 ```bash
 pip install -e ".[dev]"
-pytest --cov          # 148 tests, about 95% line coverage
+pytest --cov          # 154 tests, about 95% line coverage
 ruff check . && mypy authzhunt
 ```
 

@@ -92,6 +92,16 @@ class Runner:
         if identity not in self.session or (spec.refresh_after is not None and age >= spec.refresh_after):
             self.login(identity)
 
+    def preflight(self) -> None:
+        """Fail fast, with a plain message, when the app isn't reachable at all."""
+        try:
+            self.client.request("GET", self._url("/"))
+        except httpx.HTTPError as e:
+            raise ConfigError(f"can't reach the app at {self.cfg.base_url} ({type(e).__name__}). "
+                              "Is it running, and is base_url right?") from e
+        finally:
+            self.client.cookies.clear()
+
     # ------------------------------------------------------------ sending
     def _headers_for(self, identity: str, base: dict[str, str]) -> dict[str, str]:
         headers = {k: v for k, v in base.items() if k.lower() not in self.cfg.auth_headers}
@@ -224,7 +234,11 @@ class Runner:
         else:
             if req.owner not in attackers:
                 results.append(result(req.owner, None, Verdict.OWNER, "not sent: it changes state"))
-            if req.verify is not None and self.check(req.verify):
+            try:
+                already = req.verify is not None and self.check(req.verify)
+            except httpx.HTTPError as e:
+                return results + [result(a, None, Verdict.ERROR, f"verify check failed: {e}") for a in attackers]
+            if already:
                 return results + [result(a, None, Verdict.VERIFY_INVALID,
                                          "the verify check already holds before any attack; fix it")
                                   for a in attackers]
@@ -244,9 +258,19 @@ class Runner:
             if gql_refused:
                 status = 403  # judged as a refusal; the real status still shows in the report
             if req.state_changing:
-                verified = self.check(req.verify) if req.verify is not None else None
+                try:
+                    verified = self.check(req.verify) if req.verify is not None else None
+                except httpx.HTTPError as e:
+                    results.append(result(identity, r.status_code, Verdict.ERROR, f"verify check failed: {e}"))
+                    continue
                 verdict, found = classify_action(status, r.text, hidden, verified)
-                self._reset(req)
+                try:
+                    self._reset(req)
+                except httpx.HTTPError as e:
+                    verdict, found = Verdict.ERROR, []
+                    results.append(result(identity, r.status_code, verdict,
+                                          f"reset failed, so later results for this request can't be trusted: {e}"))
+                    continue
                 detail = {True: "verify check shows the change happened",
                           False: "verify check shows no change",
                           None: "2xx but no verify check; confirm by hand"}[verified] \

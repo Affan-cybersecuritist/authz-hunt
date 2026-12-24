@@ -16,6 +16,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
+import httpx
 import yaml
 
 from . import __author__, __version__, signed
@@ -36,7 +37,7 @@ from .config import DEFAULT_AUTH_HEADERS, ConfigError, load_config
 from .coverage import build as build_coverage
 from .engine import Result, Runner
 from .openapi import load_spec, openapi_to_requests, render
-from .oracle import CANDIDATES, REVIEW
+from .oracle import CANDIDATES, REVIEW, Verdict
 from .report import load_results, write_reports
 from .requests_file import har_to_requests, load_requests
 from .seed import seed_files
@@ -139,7 +140,29 @@ def _summary(results: list[Result], n_requests: int, out: Path) -> tuple[int, in
     review = sum(r.verdict in REVIEW for r in results)
     print(f"{n_requests} requests replayed. {cand} candidate findings, {review} to check by hand.")
     print(f"Report: {out / 'report.html'}  (also report.md, results.json, results.sarif)")
+    for line in session_warnings(results):
+        print(f"warning: {line}", file=sys.stderr)
     return cand, review
+
+
+def session_warnings(results: list[Result]) -> list[str]:
+    """Spot setups that would hide bugs: an owner who can't do their own request, or a
+    test user refused with 401 everywhere (an expired token makes every bug look 'denied')."""
+    out: list[str] = []
+    failed = sorted({r.identity for r in results if r.verdict is Verdict.BASELINE_FAILED})
+    if failed:
+        n = sum(r.verdict is Verdict.BASELINE_FAILED for r in results)
+        out.append(f"{n} requests were skipped because the owner's own request failed ({', '.join(failed)}). "
+                   "Check that identity's token or login block.")
+    by_id: dict[str, list[Result]] = {}
+    for r in results:
+        if r.identity != "anonymous" and r.status is not None and r.verdict is not Verdict.OWNER:
+            by_id.setdefault(r.identity, []).append(r)
+    for ident, rs in sorted(by_id.items()):
+        if len(rs) >= 3 and all(r.status == 401 for r in rs):
+            out.append(f"{ident} got 401 on all {len(rs)} requests sent as them. Their session is probably "
+                       "invalid, so bugs reachable as them would show as denied.")
+    return out
 
 
 def _step_summary(text: str) -> None:
@@ -243,7 +266,9 @@ def main(argv: list[str] | None = None) -> int:
             raise ConfigError(f"request ids repeat across files: {dupes}")
         baseline = load_map(args.baseline) if args.baseline else None
         policy = load_policy(args.policy) if args.policy else None
-        results = Runner(cfg).run(reqs)
+        runner = Runner(cfg)
+        runner.preflight()
+        results = runner.run(reqs)
         current = build_map(results, cfg.name)
         changes = diff_maps(baseline, current) if baseline else None
         violations = check_policy(current, policy) if policy else None
@@ -277,4 +302,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except OSError as e:
         print(f"can't read or write a file: {e}", file=sys.stderr)
+        return 1
+    except yaml.YAMLError as e:
+        where = getattr(e, "problem_mark", None)
+        at = f" (line {where.line + 1}, column {where.column + 1})" if where else ""
+        print(f"config problem: a YAML file isn't valid{at}: {getattr(e, 'problem', None) or e}", file=sys.stderr)
+        return 1
+    except httpx.HTTPError as e:
+        print(f"network problem talking to the app: {type(e).__name__}: {e}", file=sys.stderr)
         return 1

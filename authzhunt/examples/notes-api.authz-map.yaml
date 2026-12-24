@@ -1,5 +1,5 @@
 # authzhunt access map: what the app allowed, per request and identity.
-# Made with authzhunt 0.4.0 by Mohamed Affan · https://github.com/Affan-cybersecuritist/authz-hunt
+# Made with authzhunt 0.4.1 by Mohamed Affan · https://github.com/Affan-cybersecuritist/authz-hunt
 # Commit it next to your tests. In CI, `authzhunt run --baseline authz-map.yaml` fails
 # when a change gives an identity access it didn't have here.
 # owner = the identity whose object it is; leak/write = proven access to someone else's data;
