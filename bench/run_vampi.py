@@ -89,7 +89,13 @@ def main(argv: list[str] | None = None) -> int:
     policy = load_policy(HERE / "policy.yaml")
     runs, maps, scores, naives = {}, {}, {}, {}
     for mode, base in (("vulnerable", args.vulnerable), ("secure", args.secure)):
-        prepare(base)
+        try:
+            prepare(base)
+        except httpx.HTTPError as e:
+            print(f"Can't set up VAmPI ({mode}) at {base}: {type(e).__name__}. Start it first:\n"
+                  "  docker run -d -p 5001:5000 -e vulnerable=1 erev0s/vampi\n"
+                  "  docker run -d -p 5002:5000 -e vulnerable=0 erev0s/vampi", file=sys.stderr)
+            return 1
         runs[mode] = scan(base)
         maps[mode] = build_map(runs[mode], f"VAmPI ({mode})")
         scores[mode] = score(runs[mode], set(truth[mode]))

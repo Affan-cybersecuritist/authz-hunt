@@ -67,6 +67,15 @@ A check that flags any non-owner `2xx`, on the same requests, raises 3 and 6 fal
 
 This is a small benchmark (4 documented authorization bugs, 22 request and identity pairs) with a requests file written for VAmPI. Full table: [bench/vampi/RESULTS.md](bench/vampi/RESULTS.md).
 
+To rerun it yourself:
+
+```bash
+git clone https://github.com/Affan-cybersecuritist/authz-hunt && cd authz-hunt && pip install .
+docker run -d -p 5001:5000 -e vulnerable=1 erev0s/vampi
+docker run -d -p 5002:5000 -e vulnerable=0 erev0s/vampi
+python bench/run_vampi.py      # prints the tables and exits 1 on any miss or false alarm
+```
+
 ## Quick start
 
 ```bash
